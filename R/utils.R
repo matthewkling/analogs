@@ -1125,6 +1125,7 @@
                            x_cov_mat,
                            lambda, se, exclude_self, downsample_actual,
                            max_env = NULL, max_geog = NULL, min_geog = NULL,
+                           units_env = "distance",
                            cell_area_weight_applied = FALSE,
                            weight_provided = FALSE){
 
@@ -1158,6 +1159,7 @@
       attr(out, "theta_env")         <- theta_env
       attr(out, "theta_geog")         <- theta_geog
       attr(out, "max_env")           <- max_env
+      attr(out, "units_env")         <- units_env
       attr(out, "max_geog")           <- max_geog
       attr(out, "min_geog")           <- min_geog
       attr(out, "lambda")             <- lambda

@@ -9,7 +9,7 @@ kernel_params(
   theta = NULL,
   d,
   loss = NULL,
-  kernel = c("gaussian", "uniform", "inverse_distance"),
+  kernel = c("gaussian", "uniform", "inverse"),
   data_dist = c("mvn", "uniform")
 )
 }
@@ -26,14 +26,15 @@ reparameterized kernel \code{1 / (1 + d / theta)} (weight is 1/2 at
 \code{d = theta}).}
 
 \item{d}{Dimensionality of the space (e.g., number of environmental
-variables after Mahalanobis transformation, or 2 for geographic).}
+variables after Mahalanobis transformation, 1 for sigma units, or 2 for
+geographic).}
 
 \item{loss}{Fraction of aggregate kernel weight to discard at the
 truncation distance \code{max}. If \code{NULL} (default), \code{max} is not
 computed.}
 
-\item{kernel}{One of \code{"gaussian"} (default), \code{"uniform"}, or
-\code{"inverse_distance"}.}
+\item{kernel}{One of \code{"gaussian"} (default), \code{"uniform"}, or \code{"inverse"},
+matching the shapes of \code{\link[=kernel]{kernel()}}.}
 
 \item{data_dist}{Distribution of cells in space. Either \code{"mvn"}
 (multivariate standard normal; default; appropriate for
@@ -77,6 +78,12 @@ When \code{loss} is specified, the function additionally returns \code{max}:
 the truncation distance beyond which less than \code{loss} of aggregate
 kernel weight is discarded. Useful for computational efficiency.
 
+For an environmental kernel in sigma units (\code{kernel(units = "sigma")}), use
+\code{d = 1} whatever the number of environmental variables: sigma maps a
+chi distance in any number of dimensions onto the one-dimensional chi
+distribution, so \code{theta} and \code{max} from \code{d = 1} (with \code{data_dist = "mvn"})
+are directly in sigma units.
+
 Recommendations are averages over the distribution of focal cells;
 specific focal cells experience effective neighborhoods that vary
 around these averages, with cells in dense environmental regions seeing
@@ -92,5 +99,9 @@ kernel_params(theta = 500, d = 2, data_dist = "uniform", loss = 0.01)
 # Switching kernels at fixed niche fraction (matched expected weight)
 kernel_params(fraction = 0.05, d = 4, kernel = "gaussian")
 kernel_params(fraction = 0.05, d = 4, kernel = "uniform")
-kernel_params(fraction = 0.05, d = 4, kernel = "inverse_distance")
+kernel_params(fraction = 0.05, d = 4, kernel = "inverse")
+
+# Environmental kernel in sigma units: d = 1 for any number of variables
+p <- kernel_params(fraction = 0.05, d = 1, loss = 0.01)
+kernel("gaussian", theta = p$theta, max = p$max, units = "sigma")
 }

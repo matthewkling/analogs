@@ -28,6 +28,12 @@
 #' the truncation distance beyond which less than `loss` of aggregate
 #' kernel weight is discarded. Useful for computational efficiency.
 #'
+#' For an environmental kernel in sigma units (`kernel(units = "sigma")`), use
+#' `d = 1` whatever the number of environmental variables: sigma maps a
+#' chi distance in any number of dimensions onto the one-dimensional chi
+#' distribution, so `theta` and `max` from `d = 1` (with `data_dist = "mvn"`)
+#' are directly in sigma units.
+#'
 #' Recommendations are averages over the distribution of focal cells;
 #' specific focal cells experience effective neighborhoods that vary
 #' around these averages, with cells in dense environmental regions seeing
@@ -43,12 +49,13 @@
 #'   reparameterized kernel `1 / (1 + d / theta)` (weight is 1/2 at
 #'   `d = theta`).
 #' @param d Dimensionality of the space (e.g., number of environmental
-#'   variables after Mahalanobis transformation, or 2 for geographic).
+#'   variables after Mahalanobis transformation, 1 for sigma units, or 2 for
+#'   geographic).
 #' @param loss Fraction of aggregate kernel weight to discard at the
 #'   truncation distance `max`. If `NULL` (default), `max` is not
 #'   computed.
-#' @param kernel One of `"gaussian"` (default), `"uniform"`, or
-#'   `"inverse_distance"`.
+#' @param kernel One of `"gaussian"` (default), `"uniform"`, or `"inverse"`,
+#'   matching the shapes of [kernel()].
 #' @param data_dist Distribution of cells in space. Either `"mvn"`
 #'   (multivariate standard normal; default; appropriate for
 #'   Mahalanobis-transformed environmental data) or `"uniform"` (appropriate
@@ -68,13 +75,17 @@
 #' # Switching kernels at fixed niche fraction (matched expected weight)
 #' kernel_params(fraction = 0.05, d = 4, kernel = "gaussian")
 #' kernel_params(fraction = 0.05, d = 4, kernel = "uniform")
-#' kernel_params(fraction = 0.05, d = 4, kernel = "inverse_distance")
+#' kernel_params(fraction = 0.05, d = 4, kernel = "inverse")
+#'
+#' # Environmental kernel in sigma units: d = 1 for any number of variables
+#' p <- kernel_params(fraction = 0.05, d = 1, loss = 0.01)
+#' kernel("gaussian", theta = p$theta, max = p$max, units = "sigma")
 #' @export
 kernel_params <- function(fraction = NULL,
                           theta = NULL,
                           d,
                           loss = NULL,
-                          kernel = c("gaussian", "uniform", "inverse_distance"),
+                          kernel = c("gaussian", "uniform", "inverse"),
                           data_dist = c("mvn", "uniform")) {
 
       kernel <- match.arg(kernel)
@@ -110,7 +121,7 @@ kernel_params <- function(fraction = NULL,
                   theta <- sqrt(fraction^(2 / d) / (1 - fraction^(2 / d)))
             } else if (kernel == "uniform") {
                   theta <- sqrt(qchisq(fraction, df = d))
-            } else if (kernel == "inverse_distance") {
+            } else if (kernel == "inverse") {
                   # Reparameterized inverse kernel: w(r) = 1 / (1 + r/theta).
                   # Calibrate theta so the expected weight over the chi
                   # distribution equals `fraction`. The integral converges (the
@@ -136,7 +147,7 @@ kernel_params <- function(fraction = NULL,
                   } else {
                         max_val <- theta * sqrt(qchisq(1 - loss, df = d))
                   }
-            } else if (kernel == "inverse_distance") {
+            } else if (kernel == "inverse") {
                   if (data_dist == "mvn") {
                         w <- .kernel_weight_fn("inverse", theta)
                         total <- integrate(

@@ -43,6 +43,9 @@
 #'     \item{`max_env`}{Environmental-distance threshold used for analog
 #'       selection. Scalar for Euclidean / Mahalanobis radius, or
 #'       length-`n_env` for per-variable thresholds.}
+#'     \item{`units_env`}{Units of the environmental kernel's `theta` and
+#'       `max` and of reported `env_dist`: `"distance"` or `"sigma"` (see
+#'       [kernel()]).}
 #'     \item{`max_geog`}{Geographic-distance threshold used for analog
 #'       selection. Units are km when `coord_type = "lonlat"`, projection
 #'       units otherwise.}
@@ -168,7 +171,7 @@ metadata <- function(x) {
             "select", "k", "stat",
             "kernel_env", "kernel_geog", "theta_env", "theta_geog",
             "lambda", "se",
-            "max_env", "max_geog", "min_geog",
+            "max_env", "max_geog", "min_geog", "units_env",
             "exclude_self",
             # Input-data properties
             "n_x", "n_pool", "n_env", "coord_type", "x_cov_provided",

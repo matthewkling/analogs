@@ -470,6 +470,9 @@ void AggWorker::operator()(std::size_t begin, std::size_t end) {
       auto& cand = tls.cand;
       auto& cand_weights = tls.cand_weights;
 
+      // Local copy so the hot loop keeps the lookup's fields in registers.
+      const EnvSigma env_sigma_l = env_sigma;
+
       // Output layout and stat bookkeeping (shared with the FFT engine; see
       // focal_stats.h). Local aliases keep the accumulation loop below terse.
       const StatLayout L(acodes, se_code, has_values, n_vars, n_covs, n_classes_per_var,
@@ -683,10 +686,12 @@ void AggWorker::operator()(std::size_t begin, std::size_t end) {
                         // Analog passed all filters - compute distance weight if needed.
                         // Combined weight is the product of the two per-family
                         // kernels (each UNIFORM short-circuits to 1.0).
-                        const double dist_weight = need_weights
-                        ? weight_from_families(env_kernel, env_dist, env_wparam,
-                                               geog_kernel, gdist, geog_wparam)
-                              : 1.0;
+                        const double dist_weight = !need_weights ? 1.0
+                              : env_sigma_l.active
+                              ? env_sigma_l.weight(env_dist, env_kernel, env_wparam) *
+                                    per_family_weight(geog_kernel, gdist, geog_wparam)
+                              : weight_from_families(env_kernel, env_dist, env_wparam,
+                                                     geog_kernel, gdist, geog_wparam);
 
                         // Per-point pool weights (cell-area and user-supplied).
                         // Each defaults to 1.0 when its mechanism is inactive.

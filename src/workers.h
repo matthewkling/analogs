@@ -290,6 +290,10 @@ struct AggWorker : public Worker {
       // means focal i excludes pool row i. Set by the caller after construction.
       const int* self_rows = nullptr;
 
+      // Environmental distance re-expression applied before weighting (sigma
+      // units); identity when inactive. Set by the caller after construction.
+      EnvSigma env_sigma;
+
       std::vector<double>& agg; // flat output: size = n_focal * n_stats
       int n_stats;              // number of stats to compute (total columns in output)
 

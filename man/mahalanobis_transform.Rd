@@ -4,7 +4,7 @@
 \alias{mahalanobis_transform}
 \title{Transform Environmental Data for Global Mahalanobis Distance}
 \usage{
-mahalanobis_transform(x, pool = NULL, center = TRUE, scale = TRUE)
+mahalanobis_transform(x, pool = NULL, center = TRUE, scale = TRUE, cov = NULL)
 }
 \arguments{
 \item{x}{Climate data for focal/query points. Can be:
@@ -18,14 +18,22 @@ When provided, both datasets are transformed using the same transformation
 (computed from their combined covariance structure). Must have the same
 number of environmental variables as \code{x}. Same format options as \code{x}.}
 
-\item{center}{Logical; if TRUE (default), center each variable to mean zero
-before transformation.}
+\item{center}{Either a logical value or a numeric vector of per-variable
+centers, as in \code{\link[base:scale]{base::scale()}}. \code{TRUE} (default) centers each variable on
+its mean in the combined data; \code{FALSE} applies no centering; a numeric
+vector (one value per environmental variable, in original units) is used
+as supplied.}
 
-\item{scale}{Logical; if TRUE (default), standardize each variable to unit
-variance before transformation (correlation-based). If FALSE, use
-covariance-based transformation which preserves relative variance magnitudes.
-Generally TRUE is recommended when environmental variables have different units
-(e.g., temperature in °C vs precipitation in mm).}
+\item{scale}{Either a logical value or a numeric vector of per-variable
+standard deviations, as in \code{\link[base:scale]{base::scale()}}. \code{TRUE} (default) standardizes
+each variable to unit variance before whitening (correlation-based); \code{FALSE}
+whitens the raw covariance; a numeric vector (positive, one per variable,
+in original units) is used as supplied. Pairwise distances are the same
+either way; \code{scale} only changes the orientation of the whitened axes.}
+
+\item{cov}{Optional covariance matrix of the environmental variables, in
+their original units (\code{n_env} x \code{n_env}, symmetric positive definite).
+\code{NULL} (default) estimates it from the combined data.}
 }
 \value{
 If \code{pool = NULL}: Returns transformed version of \code{x} in the same
@@ -40,6 +48,11 @@ Both use the same format as their respective inputs. Output variables
 inherit input names with a \code{_transformed} suffix (e.g. \code{tmean}
 becomes \code{tmean_transformed}); each transformed axis is the whitened
 counterpart of its corresponding input variable.
+
+Each returned object carries an attribute \code{"mahalanobis"}: a list with the
+\code{center}, \code{scale} and \code{cov} (original units) that defined the transform.
+Pass these back as arguments to apply the identical transform to other
+data, e.g. future climate or a different spatial subset.
 
 Rows / cells with NA values in any coordinate or environmental column are
 excluded from the covariance estimation but preserved as NA in the
@@ -66,8 +79,10 @@ output column corresponds one-to-one with its input counterpart. PCA
 whitening would give identical pairwise distances but reorient the axes
 to principal components.
 
-When \code{pool} is provided, the covariance structure is computed from the
-combined dataset to ensure both are transformed to the same space.
+When \code{pool} is provided, any estimated center, scale or covariance is
+computed from the combined dataset so both are transformed to the same
+space. Supplying all three fixes the transform, so separate calls (e.g.
+historical vs. future climate) share one metric.
 
 If the covariance matrix is near-singular, a small regularization term
 (1e-6 * max eigenvalue) is added to stabilize the inversion.
@@ -91,6 +106,12 @@ analogs <- analog_search(
   env = kernel(max = 2),  # Now in standardized units
   k = 1
 )
+
+# Reuse a fitted transform on other data
+hist <- mahalanobis_transform(baseline_climate)
+p <- attr(hist, "mahalanobis")
+fut <- mahalanobis_transform(future_climate, center = p$center,
+                             scale = p$scale, cov = p$cov)
 
 # Covariance-based transformation (preserve relative variances)
 transformed_cov <- mahalanobis_transform(

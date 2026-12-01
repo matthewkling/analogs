@@ -16,14 +16,22 @@
 #'   (computed from their combined covariance structure). Must have the same
 #'   number of environmental variables as \code{x}. Same format options as \code{x}.
 #'
-#' @param center Logical; if TRUE (default), center each variable to mean zero
-#'   before transformation.
+#' @param center Either a logical value or a numeric vector of per-variable
+#'   centers, as in [base::scale()]. `TRUE` (default) centers each variable on
+#'   its mean in the combined data; `FALSE` applies no centering; a numeric
+#'   vector (one value per environmental variable, in original units) is used
+#'   as supplied.
 #'
-#' @param scale Logical; if TRUE (default), standardize each variable to unit
-#'   variance before transformation (correlation-based). If FALSE, use
-#'   covariance-based transformation which preserves relative variance magnitudes.
-#'   Generally TRUE is recommended when environmental variables have different units
-#'   (e.g., temperature in °C vs precipitation in mm).
+#' @param scale Either a logical value or a numeric vector of per-variable
+#'   standard deviations, as in [base::scale()]. `TRUE` (default) standardizes
+#'   each variable to unit variance before whitening (correlation-based); `FALSE`
+#'   whitens the raw covariance; a numeric vector (positive, one per variable,
+#'   in original units) is used as supplied. Pairwise distances are the same
+#'   either way; `scale` only changes the orientation of the whitened axes.
+#'
+#' @param cov Optional covariance matrix of the environmental variables, in
+#'   their original units (`n_env` x `n_env`, symmetric positive definite).
+#'   `NULL` (default) estimates it from the combined data.
 #'
 #' @return
 #' If \code{pool = NULL}: Returns transformed version of \code{x} in the same
@@ -38,6 +46,11 @@
 #' inherit input names with a \code{_transformed} suffix (e.g. \code{tmean}
 #' becomes \code{tmean_transformed}); each transformed axis is the whitened
 #' counterpart of its corresponding input variable.
+#'
+#' Each returned object carries an attribute `"mahalanobis"`: a list with the
+#' `center`, `scale` and `cov` (original units) that defined the transform.
+#' Pass these back as arguments to apply the identical transform to other
+#' data, e.g. future climate or a different spatial subset.
 #'
 #' Rows / cells with NA values in any coordinate or environmental column are
 #' excluded from the covariance estimation but preserved as NA in the
@@ -58,8 +71,10 @@
 #' whitening would give identical pairwise distances but reorient the axes
 #' to principal components.
 #'
-#' When \code{pool} is provided, the covariance structure is computed from the
-#' combined dataset to ensure both are transformed to the same space.
+#' When \code{pool} is provided, any estimated center, scale or covariance is
+#' computed from the combined dataset so both are transformed to the same
+#' space. Supplying all three fixes the transform, so separate calls (e.g.
+#' historical vs. future climate) share one metric.
 #'
 #' If the covariance matrix is near-singular, a small regularization term
 #' (1e-6 * max eigenvalue) is added to stabilize the inversion.
@@ -84,6 +99,12 @@
 #'   k = 1
 #' )
 #'
+#' # Reuse a fitted transform on other data
+#' hist <- mahalanobis_transform(baseline_climate)
+#' p <- attr(hist, "mahalanobis")
+#' fut <- mahalanobis_transform(future_climate, center = p$center,
+#'                              scale = p$scale, cov = p$cov)
+#'
 #' # Covariance-based transformation (preserve relative variances)
 #' transformed_cov <- mahalanobis_transform(
 #'   x = climate_data,
@@ -92,7 +113,8 @@
 #' }
 #'
 #' @export
-mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE) {
+mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE,
+                                  cov = NULL) {
 
       x_is_raster    <- inherits(x, "SpatRaster")
       pool_is_raster <- !is.null(pool) && inherits(pool, "SpatRaster")
@@ -130,22 +152,38 @@ mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE) {
             x_prep$env_strip
       }
 
-      # Centering / scaling parameters from the (stripped) combined data.
-      env_means <- if (center) colMeans(combined) else rep(0, n_env)
-      env_sds   <- if (scale)  apply(combined, 2, stats::sd) else rep(1, n_env)
+      # Centering / scaling parameters: supplied numerically, or estimated
+      # from the (stripped) combined data.
+      env_means <- .resolve_mahal_param(center, combined, colMeans, 0, "center")
+      env_sds   <- .resolve_mahal_param(scale, combined,
+                                        function(m) apply(m, 2, stats::sd),
+                                        1, "scale")
 
+      if (is.numeric(scale) && any(scale <= 0)) {
+            stop("`scale` values must be positive.", call. = FALSE)
+      }
       if (any(env_sds < 1e-10)) {
             stop("One or more environmental variables has zero or near-zero variance",
                  call. = FALSE)
       }
 
-      # Standardize.
-      combined_std <- sweep(combined,  2, env_means, FUN = "-")
-      combined_std <- sweep(combined_std, 2, env_sds, FUN = "/")
+      # Covariance in original units: supplied, or estimated. All NAs have
+      # been stripped, so plain cov() is fine.
+      if (is.null(cov)) {
+            cov <- stats::cov(combined)
+      } else {
+            if (!is.matrix(cov) || !is.numeric(cov) ||
+                !all(dim(cov) == n_env) || any(!is.finite(cov)) ||
+                !isSymmetric(unname(cov))) {
+                  stop("`cov` must be a finite, symmetric numeric matrix with ",
+                       "one row and column per environmental variable (",
+                       n_env, ").", call. = FALSE)
+            }
+      }
 
-      # Covariance (correlation when scale = TRUE) of standardized data.
-      # All NAs have been stripped, so plain cov() is fine.
-      cov_mat <- stats::cov(combined_std)
+      # Covariance of the standardized data (the correlation matrix when the
+      # SDs are the data's own).
+      cov_mat <- cov / outer(env_sds, env_sds)
 
       # Eigendecomposition; regularize if near-singular.
       eig <- eigen(cov_mat, symmetric = TRUE)
@@ -172,11 +210,20 @@ mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE) {
                                whitening_matrix)
       } else NULL
 
-      # Reconstruct outputs in original format.
+      # Reconstruct outputs in original format, each tagged with the
+      # parameters that define the transform (for reuse on other data).
+      env_names <- x_prep$env_names
+      params <- list(center = stats::setNames(env_means, env_names),
+                     scale  = stats::setNames(env_sds, env_names),
+                     cov    = unname(cov))
+      dimnames(params$cov) <- list(env_names, env_names)
+
       x_result <- .reconstruct_mahal_output(x, x_prep, x_full)
+      attr(x_result, "mahalanobis") <- params
 
       if (!is.null(pool)) {
             pool_result <- .reconstruct_mahal_output(pool, pool_prep, pool_full)
+            attr(pool_result, "mahalanobis") <- params
             return(list(x = x_result, pool = pool_result))
       }
       x_result
@@ -184,6 +231,20 @@ mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE) {
 
 
 # ---- internal helpers --------------------------------------------------------
+
+# Resolve a `center` / `scale` argument with base::scale() semantics: TRUE
+# estimates from the data with `estimate`, FALSE gives `off` for every
+# variable, a numeric vector is validated and used as supplied.
+.resolve_mahal_param <- function(arg, data, estimate, off, label) {
+      n_env <- ncol(data)
+      if (isTRUE(arg))  return(unname(estimate(data)))
+      if (isFALSE(arg)) return(rep(off, n_env))
+      if (is.numeric(arg) && length(arg) == n_env && all(is.finite(arg))) {
+            return(unname(as.numeric(arg)))
+      }
+      stop("`", label, "` must be TRUE, FALSE, or a finite numeric vector with ",
+           "one value per environmental variable (", n_env, ").", call. = FALSE)
+}
 
 # Normalize input and produce both full-length and NA-stripped views of the
 # climate data. Centralizes everything `mahalanobis_transform()` needs to know

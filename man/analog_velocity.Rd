@@ -84,7 +84,7 @@ assumes \code{max_geog} is in projection units).
 \item{env, geog}{Per-family distance treatment, each a \code{\link[=kernel]{kernel()}} object (or
 \code{NULL}). A kernel bundles the hard distance threshold, the weighting kernel
 shape, and the kernel's scale for one family: environmental (\code{env}) or geography
-(\code{geog}). \code{kernel(weight, theta, max, min)} where:
+(\code{geog}). \code{kernel(weight, theta, max, min, units)} where:
 \itemize{
 \item \code{max}: hard upper distance threshold — candidates beyond it (in that
 family's distance) are excluded. For \code{env}, \code{max} may be a single Euclidean
@@ -105,6 +105,10 @@ product of the two families' weights, so shapes may be mixed (e.g. an
 inverse environmental kernel with a Gaussian geographic kernel).
 \item \code{theta}: the kernel's scale (Gaussian bandwidth, or inverse half-weight
 distance). See \code{\link[=kernel_params]{kernel_params()}} for calibrated values.
+\item \code{units}: \code{"distance"} (default) or, for \code{env} only, \code{"sigma"}, which reads
+\code{theta} and \code{max} as Mahony et al.'s (2017) sigma dissimilarity and reports
+\code{env_dist} in sigma. Requires Mahalanobis distances (\code{x_cov}, or data
+whitened by \code{\link[=mahalanobis_transform]{mahalanobis_transform()}}).
 }
 
 A \code{NULL} kernel (the default for both) applies no threshold and no
@@ -177,7 +181,8 @@ sessions unless \code{options(progressr.enable = TRUE)} is set.}
 A data.frame, or a SpatRaster when \code{x} is one and \code{k = 1}.
 Contains one row per focal-analog pair with \code{index}, \code{x}, \code{y},
 \code{analog_index}, \code{analog_x}, \code{analog_y}, \code{env_dist}, and
-\code{geog_dist}. See \code{\link[=analog_search]{analog_search()}} for full column conventions
+\code{geog_dist}. \code{env_dist} is in sigma units when \code{env} uses
+\code{units = "sigma"}. See \code{\link[=analog_search]{analog_search()}} for full column conventions
 and \code{\link[=metadata]{metadata()}} for attached metadata attributes.
 }
 \description{

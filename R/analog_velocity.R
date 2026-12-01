@@ -16,7 +16,8 @@
 #' @return A data.frame, or a SpatRaster when `x` is one and `k = 1`.
 #'   Contains one row per focal-analog pair with `index`, `x`, `y`,
 #'   `analog_index`, `analog_x`, `analog_y`, `env_dist`, and
-#'   `geog_dist`. See [analog_search()] for full column conventions
+#'   `geog_dist`. `env_dist` is in sigma units when `env` uses
+#'   `units = "sigma"`. See [analog_search()] for full column conventions
 #'   and [metadata()] for attached metadata attributes.
 #'
 #' @examples

@@ -16,6 +16,7 @@ query_analog_index <- function(x,
                                kernel_geog,
                                theta_env,
                                theta_geog,
+                               units_env = "distance",
                                lambda,
                                se,
                                normalize = "auto",
@@ -140,6 +141,27 @@ query_analog_index <- function(x,
       # Parse constraints
       max_geog_num <- if (is.null(max_geog)) Inf else as.numeric(max_geog)[1L]
       max_env_val <- if (is.null(max_env)) Inf else max_env
+
+      # Sigma units (Mahony et al. 2017). sigma is monotone in the Mahalanobis
+      # distance D for fixed n_env, so the threshold converts to D once here
+      # and the engine filters and ranks in D as usual. Only the kernel weight
+      # needs sigma per pair (a lookup table of weights; .env_sigma_table()), and
+      # reported distances are converted on output. `max_env` keeps the
+      # user's sigma value for metadata.
+      n_env <- ncol(focal) - 2L
+      sigma_env <- identical(units_env, "sigma")
+      env_sigma_tab <- NULL
+      if (sigma_env) {
+            if (length(max_env_val) > 1L) {
+                  stop('`units = "sigma"` cannot be combined with per-variable ',
+                       "`max` thresholds.", call. = FALSE)
+            }
+            max_env_val <- .sigma_to_dist(max_env_val, n_env)
+            if (kernel_env != "uniform") {
+                  env_sigma_tab <- .env_sigma_table(n_env, max_env_val,
+                                                   kernel_env, theta_env)
+            }
+      }
 
       # Geographic lower bound (annulus inner radius). 0 means "no floor": the
       # C++ side treats min_geog <= 0 as inactive, so gdist < 0 is never true
@@ -279,6 +301,7 @@ query_analog_index <- function(x,
                   exclude_self = exclude_self,
                   # With exclude_self on a subset, focal k is pool row rows[k]
                   self_rows = if (isTRUE(exclude_self) && !is.null(rows)) as.integer(rows - 1L),
+                  env_sigma = env_sigma_tab,
                   # The FFT accuracy check (`rows` given) reports no progress
                   show_progress = show_progress && is.null(rows)
             )
@@ -293,7 +316,8 @@ query_analog_index <- function(x,
                        area_weight_vec, user_weight_vec, lambda,
                        kernel_env, theta_env, max_env_val,
                        kernel_geog, theta_geog, max_geog_num, min_geog_num,
-                       x_cov_mat, exclude_self, index$coord_type, exact_fn)
+                       x_cov_mat, exclude_self, index$coord_type, exact_fn,
+                       sigma_k = if (sigma_env) n_env)
             if (!is.null(p_fft)) p_fft()
             res_fft
       }
@@ -332,6 +356,11 @@ query_analog_index <- function(x,
                   emit_user_weight   = emit_user_weight
             )
             names(out) <- gsub("focal_", "", names(out))
+
+            # Report environmental distance in the kernel's units.
+            if (sigma_env && !is.null(out$env_dist)) {
+                  out$env_dist <- .dist_to_sigma(out$env_dist, n_env)
+            }
 
             # Remap analog_index from stripped-pool indexing (what the C++
             # workers see) back to original-pool indexing (what the user
@@ -425,6 +454,7 @@ query_analog_index <- function(x,
                                   index$downsample_actual,
                                   max_env = max_env, max_geog = max_geog,
                                   min_geog = min_geog,
+                                  units_env = units_env,
                                   cell_area_weight_applied = emit_area_weight,
                                   weight_provided = emit_user_weight))
       }
@@ -634,6 +664,7 @@ query_analog_index <- function(x,
                             lambda, se, exclude_self, index$downsample_actual,
                             max_env = max_env, max_geog = max_geog,
                             min_geog = min_geog,
+                            units_env = units_env,
                             cell_area_weight_applied = emit_area_weight,
                             weight_provided = emit_user_weight))
 }
@@ -677,6 +708,7 @@ query_analog_index <- function(x,
                                user_weight = NULL,
                                exclude_self = FALSE,
                                self_rows = NULL,
+                               env_sigma = NULL,
                                show_progress = FALSE) {
 
       run <- function(focal, x_cov, self_rows) {
@@ -703,7 +735,8 @@ query_analog_index <- function(x,
                   area_weight_sexp = area_weight,
                   user_weight_sexp = user_weight,
                   exclude_self = exclude_self,
-                  self_rows_sexp = self_rows
+                  self_rows_sexp = self_rows,
+                  env_sigma_sexp = env_sigma
             )
       }
 

@@ -196,10 +196,11 @@ print.analog_fft_method <- function(x, ...) {
                        area_weight, user_weight, lambda,
                        kernel_env, theta_env, max_env,
                        kernel_geog, theta_geog, max_geog, min_geog,
-                       x_cov, exclude_self, coord_type, exact_fn) {
+                       x_cov, exclude_self, coord_type, exact_fn,
+                       sigma_k = NULL) {
 
       n_env <- ncol(ref) - 2L
-      env <- .fft_family(kernel_env, theta_env, max_env)
+      env <- .fft_family(kernel_env, theta_env, max_env, sigma_k = sigma_k)
       geog <- .fft_family(kernel_geog, theta_geog, max_geog, min_geog)
 
       # Preconditions (select = "all", pool not an index, and no downsampling
@@ -355,10 +356,21 @@ print.analog_fft_method <- function(x, ...) {
 
 # Per-family settings. A family is active (gets grid axes) when it weights by
 # distance or applies a distance limit.
-.fft_family <- function(kernel, theta, max, min = 0) {
+#
+# `sigma_k` (environment only) marks a kernel in sigma units over `sigma_k`
+# variables: `theta` is then in sigma units while the grid and `max` are in
+# distance units, so the weight is evaluated at sigma(distance) and the
+# Gaussian's 7-theta truncation radius is converted to distance.
+.fft_family <- function(kernel, theta, max, min = 0, sigma_k = NULL) {
       max <- if (is.null(max)) Inf else as.numeric(max)
+      theta <- if (is.null(theta) || is.na(theta)) 1 else as.numeric(theta)
+      to_sigma <- if (is.null(sigma_k)) identity else
+            function(d) .dist_to_sigma(d, sigma_k)
       list(kernel = kernel,
-           theta  = if (is.null(theta) || is.na(theta)) 1 else as.numeric(theta),
+           theta  = theta,
+           to_sigma = to_sigma,
+           r_gauss = if (is.null(sigma_k)) 7 * theta else
+                 .sigma_to_dist(7 * theta, sigma_k),
            max    = max,
            min    = if (is.null(min)) 0 else as.numeric(min),
            active = kernel != "uniform" || any(is.finite(max)) ||
@@ -403,7 +415,7 @@ print.analog_fft_method <- function(x, ...) {
       step <- bin * scale
 
       # Support radius (distance units) per kernel type
-      r_K <- if (fam$kernel == "gaussian") pmin(lim, 7 * fam$theta) else lim
+      r_K <- if (fam$kernel == "gaussian") pmin(lim, fam$r_gauss) else lim
       r_need <- rep(0, d)
       if (any(kernel_types %in% c("K", "K2"))) r_need <- pmax(r_need, r_K)
       if (any(kernel_types %in% c("I", "Iin", "Iout"))) r_need <- pmax(r_need, lim)
@@ -466,8 +478,8 @@ print.analog_fft_method <- function(x, ...) {
 
       kern <- list()
       if (any(kernel_types %in% c("K", "K2"))) {
-            w <- .kernel_weight_fn(fam$kernel, fam$theta)(dist)
-            if (fam$kernel == "gaussian") w[dist > 7 * fam$theta] <- 0
+            w <- .kernel_weight_fn(fam$kernel, fam$theta)(fam$to_sigma(dist))
+            if (fam$kernel == "gaussian") w[dist > fam$r_gauss] <- 0
             kern$K <- array(w * cover, dim = dims)
             kern$K2 <- array(w^2 * cover, dim = dims)
       }

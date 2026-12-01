@@ -189,3 +189,69 @@ test_that("mahalanobis_transform detects zero variance", {
             "zero or near-zero variance"
       )
 })
+
+
+test_that("supplied center/scale/cov reproduce the estimated transform", {
+
+      set.seed(42)
+      n <- 200
+      env <- matrix(rnorm(n * 3), ncol = 3)
+      env[, 2] <- env[, 2] + 0.6 * env[, 1]
+      env[, 3] <- 50 + 10 * env[, 3] - 4 * env[, 2]
+      x_data <- cbind(matrix(rnorm(n * 2), ncol = 2), env)
+      x <- x_data[1:80, ]
+      pool <- x_data[81:200, ]
+
+      est <- mahalanobis_transform(x, pool)
+      p <- attr(est$x, "mahalanobis")
+      expect_identical(attr(est$pool, "mahalanobis"), p)
+      expect_equal(unname(p$cov), cov(rbind(x, pool)[, 3:5]))
+
+      # Feeding the fitted parameters back gives the same output
+      sup <- mahalanobis_transform(x, pool, center = p$center,
+                                   scale = p$scale, cov = p$cov)
+      expect_equal(sup$x, est$x, ignore_attr = TRUE)
+      expect_equal(sup$pool, est$pool, ignore_attr = TRUE)
+
+      # Supplying only the covariance also reproduces it
+      cov_only <- mahalanobis_transform(x, pool, cov = p$cov)
+      expect_equal(cov_only$x, est$x, ignore_attr = TRUE)
+
+      # A fixed transform applied in separate calls matches the joint one
+      x_alone <- mahalanobis_transform(x, center = p$center,
+                                       scale = p$scale, cov = p$cov)
+      expect_equal(x_alone, est$x, ignore_attr = TRUE)
+})
+
+
+test_that("a supplied covariance defines the Mahalanobis metric", {
+
+      set.seed(7)
+      n <- 60
+      env <- matrix(rnorm(n * 2), ncol = 2)
+      x_data <- cbind(matrix(rnorm(n * 2), ncol = 2), env)
+      S <- matrix(c(2, 0.8, 0.8, 1), 2)
+
+      for (sc in list(TRUE, FALSE)) {
+            out <- mahalanobis_transform(x_data, scale = sc, cov = S)
+            d_t <- sqrt(sum((out[1, 3:4] - out[2, 3:4])^2))
+            d_m <- sqrt(mahalanobis(env[1, ], env[2, ], S))
+            expect_equal(d_t, d_m)
+      }
+})
+
+
+test_that("mahalanobis_transform validates supplied parameters", {
+
+      set.seed(8)
+      x_data <- cbind(matrix(rnorm(40), ncol = 2), matrix(rnorm(40), ncol = 2))
+
+      expect_error(mahalanobis_transform(x_data, center = c(0, 0, 0)),
+                   "`center` must be")
+      expect_error(mahalanobis_transform(x_data, scale = c(1, -1)),
+                   "must be positive")
+      expect_error(mahalanobis_transform(x_data, cov = diag(3)),
+                   "`cov` must be")
+      expect_error(mahalanobis_transform(x_data, cov = matrix(c(1, 0.5, 0, 1), 2)),
+                   "`cov` must be")
+})

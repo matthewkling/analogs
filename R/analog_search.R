@@ -71,7 +71,7 @@
 #' @param env,geog Per-family distance treatment, each a [kernel()] object (or
 #'   `NULL`). A kernel bundles the hard distance threshold, the weighting kernel
 #'   shape, and the kernel's scale for one family: environmental (`env`) or geography
-#'   (`geog`). `kernel(weight, theta, max, min)` where:
+#'   (`geog`). `kernel(weight, theta, max, min, units)` where:
 #'
 #'   - `max`: hard upper distance threshold — candidates beyond it (in that
 #'     family's distance) are excluded. For `env`, `max` may be a single Euclidean
@@ -92,6 +92,10 @@
 #'     inverse environmental kernel with a Gaussian geographic kernel).
 #'   - `theta`: the kernel's scale (Gaussian bandwidth, or inverse half-weight
 #'     distance). See [kernel_params()] for calibrated values.
+#'   - `units`: `"distance"` (default) or, for `env` only, `"sigma"`, which reads
+#'     `theta` and `max` as Mahony et al.'s (2017) sigma dissimilarity and reports
+#'     `env_dist` in sigma. Requires Mahalanobis distances (`x_cov`, or data
+#'     whitened by [mahalanobis_transform()]).
 #'
 #'   A `NULL` kernel (the default for both) applies no threshold and no
 #'   weighting for that family. See [kernel()] for details.
@@ -457,24 +461,10 @@ analog_search <- function(
       fft <- .resolve_method(method)  # NULL for the exact engine
 
       # Unpack the per-family kernels (env, geog) into the individual
-      # components used throughout: hard thresholds (max_env/max_geog), and
-      # per-family kernel shapes + scales. A NULL kernel means no threshold and
-      # no weighting for that family. This is the single point where the
-      # kernel() sugar is dissolved; everything downstream consumes the plain
-      # per-family values. Validation of the components happened in kernel().
-      .unpack_kernel <- function(w, arg) {
-            if (is.null(w)) {
-                  return(list(max = NULL, min = NULL,
-                              weight = "uniform", theta = NULL))
-            }
-            if (!inherits(w, "analog_kernel")) {
-                  stop("`", arg, "` must be a kernel() object or NULL.", call. = FALSE)
-            }
-            list(max    = w$max,
-                 min    = w$min,
-                 weight = w$weight %||% "uniform",
-                 theta  = w$theta)
-      }
+      # components used throughout: hard thresholds (max_env/max_geog),
+      # per-family kernel shapes + scales, and environmental units. This is
+      # the single point where the kernel() sugar is dissolved; everything
+      # downstream consumes the plain per-family values.
       .env_w <- .unpack_kernel(env, "env")
       .geog_w <- .unpack_kernel(geog, "geog")
 
@@ -485,18 +475,7 @@ analog_search <- function(
       kernel_geog <- .geog_w$weight
       theta_env  <- .env_w$theta
       theta_geog  <- .geog_w$theta
-
-      # `min` is currently a geographic-only filter (its main use is a spatial
-      # buffer for cross-validation). An environmental `min` raises awkward
-      # box-vs-ball semantics and has no established use case, so it is rejected
-      # here rather than silently ignored. The kernel() constructor accepts
-      # `min` generically so the API stays symmetric and future-proof; this is
-      # the single place that enforces the geographic-only restriction.
-      if (!is.null(.env_w$min)) {
-            stop("`min` is currently supported only for the geographic family ",
-                 "(the `geog` kernel), not the environmental family (`env`).",
-                 call. = FALSE)
-      }
+      units_env  <- .env_w$units    # "distance" | "sigma"
 
       # Validate normalize argument format up front. Accepts TRUE, FALSE,
       # or the string "auto". Compatibility with kernel/max_geog/index/etc.
@@ -710,6 +689,7 @@ analog_search <- function(
             kernel_geog = kernel_geog,
             theta_env = theta_env,
             theta_geog = theta_geog,
+            units_env = units_env,
             lambda = lambda,
             se = se,
             normalize = normalize,

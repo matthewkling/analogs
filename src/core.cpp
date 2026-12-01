@@ -234,7 +234,8 @@ SEXP query_analog_index_cpp(SEXP index_list,
                             SEXP area_weight_sexp,
                             SEXP user_weight_sexp,
                             bool exclude_self = false,
-                            SEXP self_rows_sexp = R_NilValue)
+                            SEXP self_rows_sexp = R_NilValue,
+                            SEXP env_sigma_sexp = R_NilValue)
 {
       // Extract lattice and metadata from index
       List idx = as<List>(index_list);
@@ -700,6 +701,9 @@ SEXP query_analog_index_cpp(SEXP index_list,
                   }
                   aworker.self_rows = self_rows.begin();
             }
+
+            // Sigma units: re-express environmental distance before weighting.
+            aworker.env_sigma = parse_env_sigma(env_sigma_sexp);
 
             if (has_values) {
                   const std::size_t n_val = static_cast<std::size_t>(n_ref) * n_vars;

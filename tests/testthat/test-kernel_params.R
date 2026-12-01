@@ -34,7 +34,7 @@ test_that("Inverse-distance theta achieves target expected weight at random MVN 
       for (d in c(2, 4, 6)) {
             for (fraction in c(0.01, 0.05, 0.1, 0.3)) {
                   theta <- kernel_params(fraction = fraction, d = d,
-                                         kernel = "inverse_distance")$theta
+                                         kernel = "inverse")$theta
                   chi_density <- function(r) {
                         (r^(d - 1) * exp(-r^2 / 2)) /
                               (2^(d / 2 - 1) * gamma(d / 2))
@@ -63,7 +63,7 @@ test_that("Expected weight is equal across kernel shapes at matched fraction", {
                   th_unif  <- kernel_params(fraction = fraction, d = d,
                                             kernel = "uniform")$max
                   th_inv   <- kernel_params(fraction = fraction, d = d,
-                                            kernel = "inverse_distance")$theta
+                                            kernel = "inverse")$theta
 
                   chi_density <- function(r) {
                         (r^(d - 1) * exp(-r^2 / 2)) /
@@ -156,7 +156,7 @@ test_that("Inverse-distance max truncates at target weight loss under MVN data",
                   for (loss in c(0.01, 0.001)) {
                         max_val <- kernel_params(theta = theta, d = d,
                                                  loss = loss,
-                                                 kernel = "inverse_distance")$max
+                                                 kernel = "inverse")$max
                         chi_density <- function(r) {
                               (r^(d - 1) * exp(-r^2 / 2)) /
                                     (2^(d / 2 - 1) * gamma(d / 2))

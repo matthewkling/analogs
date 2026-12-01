@@ -61,6 +61,56 @@ inline double per_family_weight(FamilyKernel k, double dist, double wparam) {
       }
 }
 
+// Environmental kernel weight for sigma units (Mahony et al. 2017), where
+// the weight is a function of sigma = sqrt(qchisq(pchisq(D^2, k), 1)) rather
+// than of the Mahalanobis distance D. R tabulates the weight w(sigma(D)) on
+// an even grid over [0, d_end] (linearly interpolated here, which also skips
+// the kernel's exp). Beyond d_end, sigma comes from the large-D tail
+// sigma^2 ~ D^2 - (k - 1) log(D^2) + C and the kernel is evaluated directly.
+// Thresholds are converted to D units in R, so only the weight needs this.
+struct EnvSigma {
+      bool active = false;
+      const double* tab = nullptr;
+      int n = 0;
+      double inv_step = 0.0;
+      double d_end = 0.0;
+      double s_end2 = 0.0;
+      double tail_c = 0.0;
+      double tail_k = 0.0;
+
+      inline double weight(double d, FamilyKernel k, double wparam) const {
+            if (d < d_end) {
+                  const double u = d * inv_step;
+                  int i = static_cast<int>(u);
+                  if (i > n - 2) i = n - 2;
+                  const double f = u - i;
+                  return tab[i] + f * (tab[i + 1] - tab[i]);
+            }
+            if (!std::isfinite(d)) return per_family_weight(k, d, wparam);
+            const double d2 = d * d;
+            const double s2 = d2 - tail_k * std::log(d2) + tail_c;
+            return per_family_weight(k, std::sqrt(s2 > s_end2 ? s2 : s_end2), wparam);
+      }
+};
+
+// Parse the R-side table (NULL = inactive). See .env_sigma_table() in R.
+inline EnvSigma parse_env_sigma(SEXP sexp) {
+      EnvSigma es;
+      if (Rf_isNull(sexp)) return es;
+      Rcpp::NumericVector tab(sexp);
+      if (tab.size() < 2) Rcpp::stop("env_sigma table must have at least 2 entries");
+      es.active   = true;
+      es.tab      = REAL(tab);
+      es.n        = tab.size();
+      es.d_end    = Rcpp::as<double>(tab.attr("d_end"));
+      es.inv_step = (es.n - 1) / es.d_end;
+      const double s_end = Rcpp::as<double>(tab.attr("s_end"));
+      es.s_end2   = s_end * s_end;
+      es.tail_c   = Rcpp::as<double>(tab.attr("tail_c"));
+      es.tail_k   = Rcpp::as<double>(tab.attr("tail_k"));
+      return es;
+}
+
 // Combined weight = product of the two per-family weights. This is the single
 // entry point used by the workers.
 inline double weight_from_families(FamilyKernel env_k, double env_dist, double env_wparam,

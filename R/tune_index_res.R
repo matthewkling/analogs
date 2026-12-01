@@ -76,26 +76,19 @@ tune_index_res <- function(x,
 
       # Unpack the per-family kernels (env, geog) into the individual
       # components used by the internal query calls: hard thresholds and
-      # per-family kernel shapes + scales. Mirrors analog_search()'s unpacking
+      # per-family kernel shapes + scales. Shares analog_search()'s unpacking
       # so this exported helper takes the same friendly kernel() interface.
-      .unpack_kernel <- function(w, arg) {
-            if (is.null(w)) return(list(max = NULL, weight = "uniform", theta = NULL))
-            if (!inherits(w, "analog_kernel")) {
-                  stop("`", arg, "` must be a kernel() object or NULL.", call. = FALSE)
-            }
-            list(max    = w$max,
-                 weight = w$weight %||% "uniform",
-                 theta  = w$theta)
-      }
       .env_w <- .unpack_kernel(env, "env")
       .geog_w <- .unpack_kernel(geog, "geog")
 
       max_env    <- .env_w$max
       max_geog    <- .geog_w$max
+      min_geog    <- .geog_w$min
       kernel_env <- .env_w$weight
       kernel_geog <- .geog_w$weight
       theta_env  <- .env_w$theta
       theta_geog  <- .geog_w$theta
+      units_env  <- .env_w$units
 
       # One seed for the focal subsample and every trial index build, so all
       # trials time the same downsampled pool. As in build_analog_index(), a
@@ -175,6 +168,7 @@ tune_index_res <- function(x,
                         stat = stat,
                         max_env = max_env,
                         max_geog = max_geog,
+                        min_geog = min_geog,
                         x_cov = x_cov_samp,
                         y = y,
                         covariates = covariates,
@@ -185,6 +179,7 @@ tune_index_res <- function(x,
                         kernel_geog = kernel_geog,
                         theta_env = theta_env,
                         theta_geog = theta_geog,
+                        units_env = units_env,
                         n_threads = n_threads
                   )
             }, gcFirst = FALSE)[["elapsed"]]

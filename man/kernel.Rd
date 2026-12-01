@@ -4,7 +4,13 @@
 \alias{kernel}
 \title{Define the distance treatment for one analog dimension}
 \usage{
-kernel(weight = NULL, theta = NULL, max = NULL, min = NULL)
+kernel(
+  weight = NULL,
+  theta = NULL,
+  max = NULL,
+  min = NULL,
+  units = c("distance", "sigma")
+)
 }
 \arguments{
 \item{weight}{Kernel shape for this family. One of \code{"uniform"} (constant
@@ -15,7 +21,7 @@ is determined by whether the kernel is passed as \code{env} or \code{geog}, so t
 shape name is unqualified.}
 
 \item{theta}{Scale parameter for the \code{weight} kernel. For \code{"gaussian"} it is
-the bandwidth (sigma); for \code{"inverse"} it is the half-weight distance (the
+the bandwidth (standard deviation); for \code{"inverse"} it is the half-weight distance (the
 weight is 1/2 at \code{d = theta}). Ignored for \code{"uniform"}. Defaults to \code{NULL},
 which lets downstream code apply a default of 1. See \code{\link[=kernel_params]{kernel_params()}} for
 help choosing a value calibrated to a target coverage fraction.}
@@ -37,17 +43,22 @@ error. The primary use case is buffered spatial cross-validation (e.g. via
 \code{\link[=analog_cv]{analog_cv()}}), where excluding geographically near-duplicate candidates
 around each focal gives a less optimistic estimate of predictive skill
 than plain leave-one-out. Supplied to the search as \code{min_geog}.}
+
+\item{units}{Units of \code{theta}, \code{max} and \code{min}: \code{"distance"} (default, the
+raw distance) or \code{"sigma"}. Sigma units are environmental-only; see
+Details.}
 }
 \value{
 An object of class \code{"analog_kernel"}: a list with elements
-\code{weight}, \code{theta}, \code{max}, and \code{min} (each possibly \code{NULL}).
+\code{weight}, \code{theta}, \code{max}, \code{min} (each possibly \code{NULL}), and \code{units}.
 }
 \description{
 Constructs a specification of how a single distance family — environment or
 geography — is filtered and weighted in an analog search. A \code{kernel}
 bundles the per-family choices: the hard distance thresholds (\code{max} and
-\code{min}), the weighting kernel shape (\code{weight}), and that kernel's scale
-parameter (\code{theta}). Pass one to the \code{env} argument of \code{\link[=analog_search]{analog_search()}}
+\code{min}), the weighting kernel shape (\code{weight}), that kernel's scale
+parameter (\code{theta}), and the distance units they are expressed in
+(\code{units}). Pass one to the \code{env} argument of \code{\link[=analog_search]{analog_search()}}
 and/or one to the \code{geog} argument.
 }
 \details{
@@ -64,6 +75,19 @@ climate velocity requires an environmental \code{max}; a weighted statistic requ
 non-uniform \code{weight} on at least one family). A bare \code{NULL} passed as the
 \code{env} or \code{geog} argument is equivalent to \code{kernel()} with all components
 unset: no threshold and no weighting for that family.
+
+With \code{units = "sigma"}, environmental distances are expressed as sigma
+dissimilarity (Mahony et al. 2017): a Mahalanobis distance \eqn{D} over
+\eqn{k} environmental variables becomes the one-dimensional distance with
+the same chi-square percentile, \eqn{\sigma = \sqrt{F^{-1}_{\chi^2_1}(
+F_{\chi^2_k}(D^2))}}. \code{theta} and \code{max} are then read in sigma units, and
+reported environmental distances (\code{env_dist}) are converted to sigma. For
+\eqn{k = 1}, sigma equals \eqn{D}. The conversion assumes \eqn{D} is a
+Mahalanobis distance: either supply focal-specific covariances via \code{x_cov}
+(as in Mahony et al., who use local interannual variability), or whiten the
+data first with \code{\link[=mahalanobis_transform]{mahalanobis_transform()}}. Sigma units cannot be combined
+with per-variable \code{max} thresholds. To calibrate \code{theta} and \code{max} in sigma
+units, use \code{\link[=kernel_params]{kernel_params()}} with \code{d = 1}.
 }
 \examples{
 # Environment: keep analogs within 2 environmental-distance units, Gaussian-weighted
@@ -79,6 +103,14 @@ kernel(max = 100, min = 5)
 # Inverse-distance environmental weighting, no hard cutoff
 kernel("inverse", theta = 1)
 
+# Environment in sigma units: analogs within 2 sigma, Gaussian-weighted
+kernel("gaussian", theta = 1, max = 2, units = "sigma")
+
+}
+\references{
+Mahony CR, Cannon AJ, Wang T, Aitken SN (2017). "A closer look at novel
+climates: new methods and insights at continental to landscape scales."
+\emph{Global Change Biology}, \strong{23}(9), 3934-3955. \doi{10.1111/gcb.13645}
 }
 \seealso{
 \code{\link[=analog_search]{analog_search()}}, \code{\link[=kernel_params]{kernel_params()}}

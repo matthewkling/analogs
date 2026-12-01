@@ -3,8 +3,9 @@
 #' Constructs a specification of how a single distance family — environment or
 #' geography — is filtered and weighted in an analog search. A `kernel`
 #' bundles the per-family choices: the hard distance thresholds (`max` and
-#' `min`), the weighting kernel shape (`weight`), and that kernel's scale
-#' parameter (`theta`). Pass one to the `env` argument of [analog_search()]
+#' `min`), the weighting kernel shape (`weight`), that kernel's scale
+#' parameter (`theta`), and the distance units they are expressed in
+#' (`units`). Pass one to the `env` argument of [analog_search()]
 #' and/or one to the `geog` argument.
 #'
 #' The overall kernel weight for a candidate is the product of the two
@@ -28,7 +29,7 @@
 #'   is determined by whether the kernel is passed as `env` or `geog`, so the
 #'   shape name is unqualified.
 #' @param theta Scale parameter for the `weight` kernel. For `"gaussian"` it is
-#'   the bandwidth (sigma); for `"inverse"` it is the half-weight distance (the
+#'   the bandwidth (standard deviation); for `"inverse"` it is the half-weight distance (the
 #'   weight is 1/2 at `d = theta`). Ignored for `"uniform"`. Defaults to `NULL`,
 #'   which lets downstream code apply a default of 1. See [kernel_params()] for
 #'   help choosing a value calibrated to a target coverage fraction.
@@ -49,8 +50,31 @@
 #'   around each focal gives a less optimistic estimate of predictive skill
 #'   than plain leave-one-out. Supplied to the search as `min_geog`.
 #'
+#' @param units Units of `theta`, `max` and `min`: `"distance"` (default, the
+#'   raw distance) or `"sigma"`. Sigma units are environmental-only; see
+#'   Details.
+#'
+#' @details
+#' With `units = "sigma"`, environmental distances are expressed as sigma
+#' dissimilarity (Mahony et al. 2017): a Mahalanobis distance \eqn{D} over
+#' \eqn{k} environmental variables becomes the one-dimensional distance with
+#' the same chi-square percentile, \eqn{\sigma = \sqrt{F^{-1}_{\chi^2_1}(
+#' F_{\chi^2_k}(D^2))}}. `theta` and `max` are then read in sigma units, and
+#' reported environmental distances (`env_dist`) are converted to sigma. For
+#' \eqn{k = 1}, sigma equals \eqn{D}. The conversion assumes \eqn{D} is a
+#' Mahalanobis distance: either supply focal-specific covariances via `x_cov`
+#' (as in Mahony et al., who use local interannual variability), or whiten the
+#' data first with [mahalanobis_transform()]. Sigma units cannot be combined
+#' with per-variable `max` thresholds. To calibrate `theta` and `max` in sigma
+#' units, use [kernel_params()] with `d = 1`.
+#'
+#' @references
+#' Mahony CR, Cannon AJ, Wang T, Aitken SN (2017). "A closer look at novel
+#' climates: new methods and insights at continental to landscape scales."
+#' *Global Change Biology*, **23**(9), 3934-3955. \doi{10.1111/gcb.13645}
+#'
 #' @return An object of class `"analog_kernel"`: a list with elements
-#'   `weight`, `theta`, `max`, and `min` (each possibly `NULL`).
+#'   `weight`, `theta`, `max`, `min` (each possibly `NULL`), and `units`.
 #'
 #' @seealso [analog_search()], [kernel_params()]
 #'
@@ -68,8 +92,14 @@
 #' # Inverse-distance environmental weighting, no hard cutoff
 #' kernel("inverse", theta = 1)
 #'
+#' # Environment in sigma units: analogs within 2 sigma, Gaussian-weighted
+#' kernel("gaussian", theta = 1, max = 2, units = "sigma")
+#'
 #' @export
-kernel <- function(weight = NULL, theta = NULL, max = NULL, min = NULL) {
+kernel <- function(weight = NULL, theta = NULL, max = NULL, min = NULL,
+                   units = c("distance", "sigma")) {
+
+      units <- match.arg(units)
 
       # Validate weight (shape). NULL is allowed and means "uniform".
       valid_weights <- c("uniform", "gaussian", "inverse")
@@ -123,10 +153,52 @@ kernel <- function(weight = NULL, theta = NULL, max = NULL, min = NULL) {
             }
       }
 
+      if (identical(units, "sigma") && length(max) > 1L) {
+            stop('`units = "sigma"` cannot be combined with per-variable `max` ',
+                 "thresholds; use a single radius.", call. = FALSE)
+      }
+
       structure(
-            list(weight = weight, theta = theta, max = max, min = min),
+            list(weight = weight, theta = theta, max = max, min = min,
+                 units = units),
             class = "analog_kernel"
       )
+}
+
+
+# Dissolve a kernel() object (or NULL) into the plain per-family values used
+# downstream. A NULL kernel means no threshold and no weighting. `family`
+# ("env" or "geog") enforces the family-specific restrictions. Shared by
+# analog_search() and tune_index_res().
+.unpack_kernel <- function(w, family) {
+      if (is.null(w)) {
+            return(list(max = NULL, min = NULL, weight = "uniform",
+                        theta = NULL, units = "distance"))
+      }
+      if (!inherits(w, "analog_kernel")) {
+            stop("`", family, "` must be a kernel() object or NULL.", call. = FALSE)
+      }
+      units <- w$units %||% "distance"
+
+      # `min` is currently a geographic-only filter (its main use is a spatial
+      # buffer for cross-validation). An environmental `min` raises awkward
+      # box-vs-ball semantics and has no established use case, so it is
+      # rejected rather than silently ignored.
+      if (family == "env" && !is.null(w$min)) {
+            stop("`min` is currently supported only for the geographic family ",
+                 "(the `geog` kernel), not the environmental family (`env`).",
+                 call. = FALSE)
+      }
+      if (family == "geog" && identical(units, "sigma")) {
+            stop('`units = "sigma"` applies only to the environmental kernel ',
+                 "(`env`).", call. = FALSE)
+      }
+
+      list(max    = w$max,
+           min    = w$min,
+           weight = w$weight %||% "uniform",
+           theta  = w$theta,
+           units  = units)
 }
 
 
@@ -145,5 +217,6 @@ print.analog_kernel <- function(x, ...) {
       cat(sprintf("  min:    %s\n",
                   if (is.null(x$min)) "none"
                   else format(x$min)))
+      if (identical(x$units, "sigma")) cat("  units:  sigma\n")
       invisible(x)
 }

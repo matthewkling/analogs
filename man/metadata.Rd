@@ -41,6 +41,9 @@ ordinary weighted least squares.}
 \item{\code{max_env}}{Environmental-distance threshold used for analog
 selection. Scalar for Euclidean / Mahalanobis radius, or
 length-\code{n_env} for per-variable thresholds.}
+\item{\code{units_env}}{Units of the environmental kernel's \code{theta} and
+\code{max} and of reported \code{env_dist}: \code{"distance"} or \code{"sigma"} (see
+\code{\link[=kernel]{kernel()}}).}
 \item{\code{max_geog}}{Geographic-distance threshold used for analog
 selection. Units are km when \code{coord_type = "lonlat"}, projection
 units otherwise.}
