@@ -110,7 +110,7 @@ analog_velocity(
   object (or `NULL`). A kernel bundles the hard distance threshold, the
   weighting kernel shape, and the kernel's scale for one family:
   environmental (`env`) or geography (`geog`).
-  `kernel(weight, theta, max, min)` where:
+  `kernel(weight, theta, max, min, units)` where:
 
   - `max`: hard upper distance threshold — candidates beyond it (in that
     family's distance) are excluded. For `env`, `max` may be a single
@@ -139,6 +139,12 @@ analog_velocity(
     half-weight distance). See
     [`kernel_params()`](https://matthewkling.github.io/analogs/reference/kernel_params.md)
     for calibrated values.
+
+  - `units`: `"distance"` (default) or, for `env` only, `"sigma"`, which
+    reads `theta` and `max` as Mahony et al.'s (2017) sigma
+    dissimilarity and reports `env_dist` in sigma. Requires Mahalanobis
+    distances (`x_cov`, or data whitened by
+    [`mahalanobis_transform()`](https://matthewkling.github.io/analogs/reference/mahalanobis_transform.md)).
 
   A `NULL` kernel (the default for both) applies no threshold and no
   weighting for that family. See
@@ -231,7 +237,8 @@ analog_velocity(
 
 A data.frame, or a SpatRaster when `x` is one and `k = 1`. Contains one
 row per focal-analog pair with `index`, `x`, `y`, `analog_index`,
-`analog_x`, `analog_y`, `env_dist`, and `geog_dist`. See
+`analog_x`, `analog_y`, `env_dist`, and `geog_dist`. `env_dist` is in
+sigma units when `env` uses `units = "sigma"`. See
 [`analog_search()`](https://matthewkling.github.io/analogs/reference/analog_search.md)
 for full column conventions and
 [`metadata()`](https://matthewkling.github.io/analogs/reference/metadata.md)

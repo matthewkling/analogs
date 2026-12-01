@@ -34,6 +34,7 @@ independently, and self-exclusion is carried per chunk through
   user_weight = NULL,
   exclude_self = FALSE,
   self_rows = NULL,
+  env_sigma = NULL,
   show_progress = FALSE
 )
 ```

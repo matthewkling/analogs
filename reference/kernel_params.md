@@ -19,7 +19,7 @@ kernel_params(
   theta = NULL,
   d,
   loss = NULL,
-  kernel = c("gaussian", "uniform", "inverse_distance"),
+  kernel = c("gaussian", "uniform", "inverse"),
   data_dist = c("mvn", "uniform")
 )
 ```
@@ -43,7 +43,8 @@ kernel_params(
 - d:
 
   Dimensionality of the space (e.g., number of environmental variables
-  after Mahalanobis transformation, or 2 for geographic).
+  after Mahalanobis transformation, 1 for sigma units, or 2 for
+  geographic).
 
 - loss:
 
@@ -52,7 +53,9 @@ kernel_params(
 
 - kernel:
 
-  One of `"gaussian"` (default), `"uniform"`, or `"inverse_distance"`.
+  One of `"gaussian"` (default), `"uniform"`, or `"inverse"`, matching
+  the shapes of
+  [`kernel()`](https://matthewkling.github.io/analogs/reference/kernel.md).
 
 - data_dist:
 
@@ -85,6 +88,12 @@ space" depends on landscape extent; `theta` must be supplied directly
 When `loss` is specified, the function additionally returns `max`: the
 truncation distance beyond which less than `loss` of aggregate kernel
 weight is discarded. Useful for computational efficiency.
+
+For an environmental kernel in sigma units (`kernel(units = "sigma")`),
+use `d = 1` whatever the number of environmental variables: sigma maps a
+chi distance in any number of dimensions onto the one-dimensional chi
+distribution, so `theta` and `max` from `d = 1` (with
+`data_dist = "mvn"`) are directly in sigma units.
 
 Recommendations are averages over the distribution of focal cells;
 specific focal cells experience effective neighborhoods that vary around
@@ -121,8 +130,18 @@ kernel_params(fraction = 0.05, d = 4, kernel = "uniform")
 #> $max
 #> [1] 0.8430439
 #> 
-kernel_params(fraction = 0.05, d = 4, kernel = "inverse_distance")
+kernel_params(fraction = 0.05, d = 4, kernel = "inverse")
 #> $theta
 #> [1] 0.08504164
 #> 
+
+# Environmental kernel in sigma units: d = 1 for any number of variables
+p <- kernel_params(fraction = 0.05, d = 1, loss = 0.01)
+kernel("gaussian", theta = p$theta, max = p$max, units = "sigma")
+#> <analog_kernel>
+#>   weight: gaussian
+#>   theta:  0.05006262
+#>   max:    0.1287915
+#>   min:    none
+#>   units:  sigma
 ```

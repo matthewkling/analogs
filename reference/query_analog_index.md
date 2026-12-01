@@ -22,6 +22,7 @@ query_analog_index(
   kernel_geog,
   theta_env,
   theta_geog,
+  units_env = "distance",
   lambda,
   se,
   normalize = "auto",

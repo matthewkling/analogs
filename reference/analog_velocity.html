@@ -139,7 +139,7 @@ assumes <code>max_geog</code> is in projection units).</p></li>
 <dd><p>Per-family distance treatment, each a <code><a href="kernel.html">kernel()</a></code> object (or
 <code>NULL</code>). A kernel bundles the hard distance threshold, the weighting kernel
 shape, and the kernel's scale for one family: environmental (<code>env</code>) or geography
-(<code>geog</code>). <code>kernel(weight, theta, max, min)</code> where:</p><ul><li><p><code>max</code>: hard upper distance threshold — candidates beyond it (in that
+(<code>geog</code>). <code>kernel(weight, theta, max, min, units)</code> where:</p><ul><li><p><code>max</code>: hard upper distance threshold — candidates beyond it (in that
 family's distance) are excluded. For <code>env</code>, <code>max</code> may be a single Euclidean
 radius or a per-variable vector of absolute-difference thresholds (length
 equal to the number of environmental variables); scalar environmental thresholds are
@@ -158,6 +158,10 @@ product of the two families' weights, so shapes may be mixed (e.g. an
 inverse environmental kernel with a Gaussian geographic kernel).</p></li>
 <li><p><code>theta</code>: the kernel's scale (Gaussian bandwidth, or inverse half-weight
 distance). See <code><a href="kernel_params.html">kernel_params()</a></code> for calibrated values.</p></li>
+<li><p><code>units</code>: <code>"distance"</code> (default) or, for <code>env</code> only, <code>"sigma"</code>, which reads
+<code>theta</code> and <code>max</code> as Mahony et al.'s (2017) sigma dissimilarity and reports
+<code>env_dist</code> in sigma. Requires Mahalanobis distances (<code>x_cov</code>, or data
+whitened by <code><a href="mahalanobis_transform.html">mahalanobis_transform()</a></code>).</p></li>
 </ul><p>A <code>NULL</code> kernel (the default for both) applies no threshold and no
 weighting for that family. See <code><a href="kernel.html">kernel()</a></code> for details.</p></dd>
 
@@ -240,7 +244,8 @@ sessions unless <code>options(progressr.enable = TRUE)</code> is set.</p></dd>
     <p>A data.frame, or a SpatRaster when <code>x</code> is one and <code>k = 1</code>.
 Contains one row per focal-analog pair with <code>index</code>, <code>x</code>, <code>y</code>,
 <code>analog_index</code>, <code>analog_x</code>, <code>analog_y</code>, <code>env_dist</code>, and
-<code>geog_dist</code>. See <code><a href="analog_search.html">analog_search()</a></code> for full column conventions
+<code>geog_dist</code>. <code>env_dist</code> is in sigma units when <code>env</code> uses
+<code>units = "sigma"</code>. See <code><a href="analog_search.html">analog_search()</a></code> for full column conventions
 and <code><a href="metadata.html">metadata()</a></code> for attached metadata attributes.</p>
     </div>
     <div class="section level2">

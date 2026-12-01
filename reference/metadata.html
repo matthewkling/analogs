@@ -123,6 +123,11 @@ ordinary weighted least squares.</p></dd>
 selection. Scalar for Euclidean / Mahalanobis radius, or
 length-<code>n_env</code> for per-variable thresholds.</p></dd>
 
+<dt><code>units_env</code></dt>
+<dd><p>Units of the environmental kernel's <code>theta</code> and
+<code>max</code> and of reported <code>env_dist</code>: <code>"distance"</code> or <code>"sigma"</code> (see
+<code><a href="kernel.html">kernel()</a></code>).</p></dd>
+
 <dt><code>max_geog</code></dt>
 <dd><p>Geographic-distance threshold used for analog
 selection. Units are km when <code>coord_type = "lonlat"</code>, projection

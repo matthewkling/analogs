@@ -47,7 +47,7 @@ structure and/or standardize variables with different units.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">mahalanobis_transform</span><span class="op">(</span><span class="va">x</span>, pool <span class="op">=</span> <span class="cn">NULL</span>, center <span class="op">=</span> <span class="cn">TRUE</span>, scale <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">mahalanobis_transform</span><span class="op">(</span><span class="va">x</span>, pool <span class="op">=</span> <span class="cn">NULL</span>, center <span class="op">=</span> <span class="cn">TRUE</span>, scale <span class="op">=</span> <span class="cn">TRUE</span>, cov <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -68,16 +68,26 @@ number of environmental variables as <code>x</code>. Same format options as <cod
 
 
 <dt id="arg-center">center<a class="anchor" aria-label="anchor" href="#arg-center"></a></dt>
-<dd><p>Logical; if TRUE (default), center each variable to mean zero
-before transformation.</p></dd>
+<dd><p>Either a logical value or a numeric vector of per-variable
+centers, as in <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">base::scale()</a></code>. <code>TRUE</code> (default) centers each variable on
+its mean in the combined data; <code>FALSE</code> applies no centering; a numeric
+vector (one value per environmental variable, in original units) is used
+as supplied.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
-<dd><p>Logical; if TRUE (default), standardize each variable to unit
-variance before transformation (correlation-based). If FALSE, use
-covariance-based transformation which preserves relative variance magnitudes.
-Generally TRUE is recommended when environmental variables have different units
-(e.g., temperature in °C vs precipitation in mm).</p></dd>
+<dd><p>Either a logical value or a numeric vector of per-variable
+standard deviations, as in <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">base::scale()</a></code>. <code>TRUE</code> (default) standardizes
+each variable to unit variance before whitening (correlation-based); <code>FALSE</code>
+whitens the raw covariance; a numeric vector (positive, one per variable,
+in original units) is used as supplied. Pairwise distances are the same
+either way; <code>scale</code> only changes the orientation of the whitened axes.</p></dd>
+
+
+<dt id="arg-cov">cov<a class="anchor" aria-label="anchor" href="#arg-cov"></a></dt>
+<dd><p>Optional covariance matrix of the environmental variables, in
+their original units (<code>n_env</code> x <code>n_env</code>, symmetric positive definite).
+<code>NULL</code> (default) estimates it from the combined data.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -90,6 +100,10 @@ format (matrix/data.frame/SpatRaster).</p>
 inherit input names with a <code>_transformed</code> suffix (e.g. <code>tmean</code>
 becomes <code>tmean_transformed</code>); each transformed axis is the whitened
 counterpart of its corresponding input variable.</p>
+<p>Each returned object carries an attribute <code>"mahalanobis"</code>: a list with the
+<code>center</code>, <code>scale</code> and <code>cov</code> (original units) that defined the transform.
+Pass these back as arguments to apply the identical transform to other
+data, e.g. future climate or a different spatial subset.</p>
 <p>Rows / cells with NA values in any coordinate or environmental column are
 excluded from the covariance estimation but preserved as NA in the
 returned output, so the result has the same shape (row count / cell
@@ -108,8 +122,10 @@ possible (in least-squares sense) to the original variables, so each
 output column corresponds one-to-one with its input counterpart. PCA
 whitening would give identical pairwise distances but reorient the axes
 to principal components.</p>
-<p>When <code>pool</code> is provided, the covariance structure is computed from the
-combined dataset to ensure both are transformed to the same space.</p>
+<p>When <code>pool</code> is provided, any estimated center, scale or covariance is
+computed from the combined dataset so both are transformed to the same
+space. Supplying all three fixes the transform, so separate calls (e.g.
+historical vs. future climate) share one metric.</p>
 <p>If the covariance matrix is near-singular, a small regularization term
 (1e-6 * max eigenvalue) is added to stabilize the inversion.</p>
     </div>
@@ -134,6 +150,12 @@ combined dataset to ensure both are transformed to the same space.</p>
 <span class="r-in"><span>  env <span class="op">=</span> <span class="fu"><a href="kernel.html">kernel</a></span><span class="op">(</span>max <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,  <span class="co"># Now in standardized units</span></span></span>
 <span class="r-in"><span>  k <span class="op">=</span> <span class="fl">1</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Reuse a fitted transform on other data</span></span></span>
+<span class="r-in"><span><span class="va">hist</span> <span class="op">&lt;-</span> <span class="fu">mahalanobis_transform</span><span class="op">(</span><span class="va">baseline_climate</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">hist</span>, <span class="st">"mahalanobis"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">fut</span> <span class="op">&lt;-</span> <span class="fu">mahalanobis_transform</span><span class="op">(</span><span class="va">future_climate</span>, center <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">center</span>,</span></span>
+<span class="r-in"><span>                             scale <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">scale</span>, cov <span class="op">=</span> <span class="va">p</span><span class="op">$</span><span class="va">cov</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Covariance-based transformation (preserve relative variances)</span></span></span>
 <span class="r-in"><span><span class="va">transformed_cov</span> <span class="op">&lt;-</span> <span class="fu">mahalanobis_transform</span><span class="op">(</span></span></span>

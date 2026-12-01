@@ -81,6 +81,12 @@ placeholders). Possible elements include:
   Euclidean / Mahalanobis radius, or length-`n_env` for per-variable
   thresholds.
 
+- `units_env`:
+
+  Units of the environmental kernel's `theta` and `max` and of reported
+  `env_dist`: `"distance"` or `"sigma"` (see
+  [`kernel()`](https://matthewkling.github.io/analogs/reference/kernel.md)).
+
 - `max_geog`:
 
   Geographic-distance threshold used for analog selection. Units are km
