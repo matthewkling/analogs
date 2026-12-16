@@ -97,10 +97,11 @@ build_analog_index(
 
   When `"auto"` or `TRUE` triggers computation, weights are computed via
   [`terra::cellSize()`](https://rspatial.github.io/terra/reference/cellSize.html)
-  and normalized to mean 1 over finite values, so absolute magnitudes of
-  stats like `sum_weights` remain comparable to the unweighted case. The
-  weights are stored on the returned index and used during all
-  subsequent queries.
+  and normalized to mean 1 over all cells of the raster grid, NA cells
+  (e.g. ocean) included, so the weight unit does not depend on the NA
+  mask and absolute magnitudes of stats like `sum_weights` remain
+  comparable to the unweighted case. The weights are stored on the
+  returned index and used during all subsequent queries.
 
 - mean_cell_area:
 

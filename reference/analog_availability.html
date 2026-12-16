@@ -21,6 +21,7 @@ mapping analog &quot;availability&quot; or environmental similarity density."><m
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/analogs.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/matthewkling/analogs/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
@@ -175,7 +176,8 @@ One of <code>"auto"</code> (default; on for raster pools, off otherwise), <code>
 off). Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
-<code><a href="https://rspatial.github.io/terra/reference/cellSize.html" class="external-link">terra::cellSize()</a></code> and normalized to mean 1. When <code>pool</code> is a
+<code><a href="https://rspatial.github.io/terra/reference/cellSize.html" class="external-link">terra::cellSize()</a></code> and normalized to mean 1 over the full raster grid
+(NA cells included). When <code>pool</code> is a
 pre-built <code>analog_index</code>, this argument must agree with the index's
 stored configuration: <code>cell_area_weight = FALSE</code> errors if the index
 was built with cell-area weighting on (rebuild the index instead).</p></dd>

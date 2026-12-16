@@ -23,6 +23,7 @@ with any analog_*() function."><meta property="og:image" content="https://matthe
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/analogs.html">Get started</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/matthewkling/analogs/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
@@ -135,7 +136,7 @@ See <code><a href="analog_search.html">analog_search()</a></code> for details.</
 <code>TRUE</code> requires a raster pool. Unlike a non-tiled query, where weights
 are normalized to mean 1 over whatever pool is passed, here weights are
 normalized to mean 1 over the <em>full pool raster</em> once at the outer level,
-and the resulting raster is sliced per tile. This keeps absolute
+and each tile takes the weights of its halo cells. This keeps absolute
 magnitudes of weighted stats (e.g. <code>sum_weights</code>) consistent across
 tiles.</p></dd>
 
@@ -202,6 +203,15 @@ set).</p>
 subset by row. Each focal point belongs to exactly one tile, and focal rows
 with missing coordinates are passed with the first tile, so they come back
 as <code>NA</code> rows just as they would without tiling.</p>
+<p>For lon/lat data, halos are computed on the same sphere the distance
+engine uses, and reach every longitude when a pole is within the search
+radius. When a lon/lat raster <code>pool</code> spans all 360 degrees of longitude, a
+halo that crosses the pool's east or west edge (e.g. the antimeridian)
+also takes the pool cells on the other side: that tile's pool is passed to
+<code>fun</code> as a point table of the halo's non-NA cells (with <code>y</code>, <code>weight</code> and
+<code>covariates</code> as matching tables), so results match a non-tiled call.
+Regional lon/lat rasters do not wrap. Point-table pools are matched by
+longitude modulo 360.</p>
 <p>The function requires <code>geog</code> to have a finite <code>max</code>, as tiling is only beneficial when
 geographic distance constraints limit the reference pool size for each
 focal point. The function will warn if the radius is so large that tiling

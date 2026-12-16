@@ -99,9 +99,10 @@ tiled_analog_search(
   pools, off for point pools), `TRUE`, or `FALSE`. `TRUE` requires a
   raster pool. Unlike a non-tiled query, where weights are normalized to
   mean 1 over whatever pool is passed, here weights are normalized to
-  mean 1 over the *full pool raster* once at the outer level, and the
-  resulting raster is sliced per tile. This keeps absolute magnitudes of
-  weighted stats (e.g. `sum_weights`) consistent across tiles.
+  mean 1 over the *full pool raster* once at the outer level, and each
+  tile takes the weights of its halo cells. This keeps absolute
+  magnitudes of weighted stats (e.g. `sum_weights`) consistent across
+  tiles.
 
 - coord_type:
 
@@ -169,6 +170,16 @@ Raster inputs are cropped to each tile and halo; point-table inputs are
 subset by row. Each focal point belongs to exactly one tile, and focal
 rows with missing coordinates are passed with the first tile, so they
 come back as `NA` rows just as they would without tiling.
+
+For lon/lat data, halos are computed on the same sphere the distance
+engine uses, and reach every longitude when a pole is within the search
+radius. When a lon/lat raster `pool` spans all 360 degrees of longitude,
+a halo that crosses the pool's east or west edge (e.g. the antimeridian)
+also takes the pool cells on the other side: that tile's pool is passed
+to `fun` as a point table of the halo's non-NA cells (with `y`, `weight`
+and `covariates` as matching tables), so results match a non-tiled call.
+Regional lon/lat rasters do not wrap. Point-table pools are matched by
+longitude modulo 360.
 
 The function requires `geog` to have a finite `max`, as tiling is only
 beneficial when geographic distance constraints limit the reference pool
