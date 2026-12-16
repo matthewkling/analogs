@@ -62,10 +62,11 @@
 #'       three options above.
 #'   }
 #'   When `"auto"` or `TRUE` triggers computation, weights are computed via
-#'   `terra::cellSize()` and normalized to mean 1 over finite values, so
-#'   absolute magnitudes of stats like `sum_weights` remain comparable to
-#'   the unweighted case. The weights are stored on the returned index and
-#'   used during all subsequent queries.
+#'   `terra::cellSize()` and normalized to mean 1 over all cells of the
+#'   raster grid, NA cells (e.g. ocean) included, so the weight unit does not
+#'   depend on the NA mask and absolute magnitudes of stats like
+#'   `sum_weights` remain comparable to the unweighted case. The weights are
+#'   stored on the returned index and used during all subsequent queries.
 #'
 #' @param mean_cell_area Optional scalar mean cell area (in km^2) to attach
 #'   to the index, overriding any value auto-computed from the raster pool.
@@ -236,20 +237,57 @@ build_analog_index <- function(pool,
             seed <- as.integer(sample.int(.Machine$integer.max, 1))
       }
 
-      # Resolve to a single numeric vector (or NULL) using the flags from above.
-      # When auto-computing from a raster, we also capture the mean cell area
-      # used in the normalization. Caller-supplied numeric vectors are taken
-      # as-is; in that case the caller is responsible for also supplying
-      # `mean_cell_area` if downstream `analog_density(normalize = TRUE)` is
-      # to be supported on this index.
+      # Normalize pool to standard matrix format. NA pool rows (e.g. ocean
+      # cells in a global raster) are stripped here; `row_map` records the
+      # original-pool row index of each kept row so we can translate C++
+      # analog indices back to the user's pool indexing in pairs mode. For
+      # raster pools only the non-NA cells are ever read.
+      ref_mm <- .format_data(pool)
+      pool_row_map <- attr(ref_mm, "row_map")  # NULL if no rows stripped
+
+      # Original (pre-strip) pool size, for length-checking user-supplied
+      # weight vectors against the input the user actually passed.
+      n_pool_original <- if (inherits(pool, "SpatRaster")) {
+            terra::ncell(pool)
+      } else {
+            nrow(pool)
+      }
+
+      # Detect coordinate system if auto. We pass the original `pool` so
+      # the detector can consult CRS metadata (when pool is a SpatRaster);
+      # the xy matrix is a fallback for inputs that lack metadata.
+      if (coord_type == "auto") {
+            coord_type <- .detect_geo(ref_mm[, 1:2, drop = FALSE], pool)
+      }
+
+      # Resolve to a single numeric vector aligned with ref_mm (or NULL)
+      # using the flags from above. When auto-computing from a raster, we
+      # also capture the mean cell area used in the normalization; weights
+      # are computed for the kept cells only. Caller-supplied numeric
+      # vectors are taken as-is, keyed to the original pool; in that case
+      # the caller is responsible for also supplying `mean_cell_area` if
+      # downstream `analog_density(normalize = TRUE)` is to be supported on
+      # this index.
       cell_area_weight_vec <- NULL
       computed_mean_area   <- NULL
       if (compute_from_raster) {
-            caw <- .compute_cell_area_weights(pool)
+            caw <- .compute_cell_area_weights(pool, cells = pool_row_map)
             cell_area_weight_vec <- caw$weights
             computed_mean_area   <- caw$mean_area
       } else if (user_supplied_vec) {
+            # Validate length against the *original* pool size (the user
+            # supplied it for the pool they passed in), then strip to align
+            # with the NA-filtered ref_mm if any rows were dropped.
             cell_area_weight_vec <- as.numeric(cell_area_weight)
+            if (length(cell_area_weight_vec) != n_pool_original) {
+                  stop(sprintf(
+                        "`cell_area_weight` length (%d) does not match pool size (%d).",
+                        length(cell_area_weight_vec), n_pool_original
+                  ), call. = FALSE)
+            }
+            if (!is.null(pool_row_map)) {
+                  cell_area_weight_vec <- cell_area_weight_vec[pool_row_map]
+            }
       }
 
       # Resolve final mean_cell_area to store on the index.
@@ -262,50 +300,6 @@ build_analog_index <- function(pool,
             mean_cell_area
       } else {
             computed_mean_area  # may be NULL
-      }
-
-      # Normalize pool to standard matrix format. NA pool rows (e.g. ocean
-      # cells in a global raster) are stripped here; `row_map` records the
-      # original-pool row index of each kept row so we can translate C++
-      # analog indices back to the user's pool indexing in pairs mode.
-      ref_mm <- .format_data(pool)
-      pool_row_map <- attr(ref_mm, "row_map")  # NULL if no rows stripped
-
-      # Original (pre-strip) pool size, for length-checking user-supplied
-      # weight vectors against the input the user actually passed.
-      n_pool_original <- if (is.null(pool_row_map)) {
-            nrow(ref_mm)
-      } else {
-            # row_map indices are into the original pool; max index = original size
-            # only if the last row was retained, so use the dataset's true row count.
-            # We recover that from the input.
-            if (inherits(pool, "SpatRaster")) {
-                  terra::ncell(pool)
-            } else {
-                  nrow(pool)
-            }
-      }
-
-      # Detect coordinate system if auto. We pass the original `pool` so
-      # the detector can consult CRS metadata (when pool is a SpatRaster);
-      # the xy matrix is a fallback for inputs that lack metadata.
-      if (coord_type == "auto") {
-            coord_type <- .detect_geo(ref_mm[, 1:2, drop = FALSE], pool)
-      }
-
-      # Validate cell-area weight vector length against the *original* pool
-      # size (the user supplied it for the pool they passed in), then strip
-      # to align with the NA-filtered ref_mm if any rows were dropped.
-      if (!is.null(cell_area_weight_vec)) {
-            if (length(cell_area_weight_vec) != n_pool_original) {
-                  stop(sprintf(
-                        "`cell_area_weight` length (%d) does not match pool size (%d).",
-                        length(cell_area_weight_vec), n_pool_original
-                  ), call. = FALSE)
-            }
-            if (!is.null(pool_row_map)) {
-                  cell_area_weight_vec <- cell_area_weight_vec[pool_row_map]
-            }
       }
 
       # Translate the resolution knob into an absolute total bin-count target.

@@ -63,7 +63,8 @@
 #'   off). Cell-area weights correct aggregation statistics for non-uniform
 #'   cell areas (e.g. lonlat grids near the poles, or projected grids on
 #'   non-equal-area projections); they are computed via
-#'   `terra::cellSize()` and normalized to mean 1. When `pool` is a
+#'   `terra::cellSize()` and normalized to mean 1 over the full raster grid
+#'   (NA cells included). When `pool` is a
 #'   pre-built `analog_index`, this argument must agree with the index's
 #'   stored configuration: `cell_area_weight = FALSE` errors if the index
 #'   was built with cell-area weighting on (rebuild the index instead).

@@ -351,15 +351,16 @@
                   stop("Package 'terra' is required for SpatRaster covariates", call. = FALSE)
             }
 
-            df <- terra::as.data.frame(covariates, xy = FALSE, na.rm = FALSE)
-
-            if (nrow(df) != n_user) {
+            if (terra::ncell(covariates) != n_user) {
                   stop(sprintf(
                         "covariates SpatRaster has %d cells but pool has %d rows. They must match.",
-                        nrow(df), n_user
+                        terra::ncell(covariates), n_user
                   ))
             }
 
+            # Read only the pool's kept cells (already in ref ordering).
+            df <- .raster_df(covariates, pool_row_map)
+            pool_row_map <- NULL
             cov_names <- names(df)
             mat <- as.matrix(df)
 
@@ -446,17 +447,18 @@
                   stop("Package 'terra' is required for SpatRaster 'y'", call. = FALSE)
             }
 
-            # Convert to data.frame (keeps all cells including NA)
-            df <- terra::as.data.frame(y, xy = FALSE, na.rm = FALSE)
-
             # Check dimensions match user-supplied pool size
-            if (nrow(df) != n_user) {
+            if (terra::ncell(y) != n_user) {
                   stop(sprintf(
                         "y SpatRaster has %d cells but pool has %d rows. They must match.",
-                        nrow(df), n_user
+                        terra::ncell(y), n_user
                   ))
             }
 
+            # Read only the pool's kept cells (already in ref ordering).
+            df <- .raster_df(y, pool_row_map)
+            pool_row_map <- NULL
+            n_user <- nrow(df)
             values_names <- names(df)
             y <- as.matrix(df)
 
@@ -549,13 +551,15 @@
             if (!requireNamespace("terra", quietly = TRUE)) {
                   stop("Package 'terra' is required for SpatRaster 'y'", call. = FALSE)
             }
-            df <- terra::as.data.frame(y, xy = FALSE, na.rm = FALSE)
-            if (nrow(df) != n_user) {
+            if (terra::ncell(y) != n_user) {
                   stop(sprintf(
                         "y SpatRaster has %d cells but pool has %d rows. They must match.",
-                        nrow(df), n_user
+                        terra::ncell(y), n_user
                   ))
             }
+            # Read only the pool's kept cells (already in ref ordering).
+            df <- .raster_df(y, pool_row_map)
+            pool_row_map <- NULL
             values_names <- names(df)
             cols <- as.list(df)
 
@@ -723,9 +727,16 @@
             if (!requireNamespace("terra", quietly = TRUE)) {
                   stop("Package 'terra' is required for SpatRaster x_cov", call. = FALSE)
             }
-            # Convert to data.frame (keeps all cells including NA) to match .format_data behavior
-            df <- terra::as.data.frame(x_cov, xy = FALSE, na.rm = FALSE)
-            x_cov <- as.matrix(df)
+            if (terra::ncell(x_cov) != n_user) {
+                  stop(sprintf(
+                        "x_cov must have same number of rows as focal data (%d), but has %d rows",
+                        n_user, terra::ncell(x_cov)
+                  ))
+            }
+            # Read only the focal's kept cells (already in focal ordering).
+            x_cov <- as.matrix(.raster_df(x_cov, focal_row_map))
+            focal_row_map <- NULL
+            n_user <- nrow(x_cov)
       } else if (is.data.frame(x_cov)) {
             x_cov <- as.matrix(x_cov)
       } else if (!is.matrix(x_cov)) {
@@ -880,6 +891,95 @@
       cbind(coords, climate)
 }
 
+# Block-wise raster reading ------------------------------------------
+#
+# Global rasters can hold ~1e9 cells, most of them NA (ocean). The readers
+# below visit a raster in bands of rows, so peak memory scales with the cells
+# actually kept rather than with the full grid. terra::as.data.frame() does
+# not help here: even with na.rm = TRUE it materializes every cell first.
+
+# Approximate number of values (cells x layers) read per block (~64 MB).
+.raster_block_values <- 2^23
+
+# Bands of rows covering rows row1..row2 of `r`, each holding roughly
+# .raster_block_values values. Returns list(row, nrows).
+.raster_row_blocks <- function(r, row1 = 1, row2 = terra::nrow(r)) {
+      per <- max(1, floor(.raster_block_values /
+                                (terra::ncol(r) * terra::nlyr(r))))
+      start <- seq(row1, row2, by = per)
+      list(row = start, nrows = pmin(per, row2 - start + 1))
+}
+
+# Values of SpatRaster `r` at the sorted cell numbers `cells`, as a
+# data.frame identical to terra::as.data.frame(r, na.rm = FALSE)[cells, ]
+# (same column names and types, including factor levels for categorical
+# layers), read block by block. `cells = NULL` returns every cell.
+.raster_df <- function(r, cells = NULL) {
+      if (is.null(cells)) {
+            return(terra::as.data.frame(r, xy = FALSE, na.rm = FALSE))
+      }
+      if (is.unsorted(cells)) {
+            stop("Internal error: .raster_df() needs sorted cells.", call. = FALSE)
+      }
+      terra::readStart(r)
+      on.exit(terra::readStop(r), add = TRUE)
+      if (length(cells) == 0L) {
+            v <- terra::readValues(r, row = 1, nrows = 1, dataframe = TRUE)
+            return(v[0, , drop = FALSE])
+      }
+      nc <- terra::ncol(r)
+      blocks <- .raster_row_blocks(r, (cells[1] - 1) %/% nc + 1,
+                                   (cells[length(cells)] - 1) %/% nc + 1)
+      parts <- vector("list", length(blocks$row))
+      for (b in seq_along(blocks$row)) {
+            first <- (blocks$row[b] - 1) * nc  # cells before this block
+            lo <- findInterval(first, cells) + 1L
+            hi <- findInterval(first + blocks$nrows[b] * nc, cells)
+            if (hi < lo) next
+            v <- terra::readValues(r, row = blocks$row[b],
+                                   nrows = blocks$nrows[b], dataframe = TRUE)
+            parts[[b]] <- v[cells[lo:hi] - first, , drop = FALSE]
+      }
+      out <- do.call(rbind, parts[!vapply(parts, is.null, logical(1))])
+      rownames(out) <- NULL
+      out
+}
+
+# Data at cells of SpatRaster `r`, read block by block: the standard
+# coordinate + environment matrix built by .format_data(), keeping only
+# cells whose layers are all non-NA. `window` optionally restricts reading to
+# rows window[1]:window[2] and columns window[3]:window[4]. Returns the
+# matrix with the kept cell numbers (in r) as attr(, "cells").
+.read_complete_cells <- function(r, window = NULL) {
+      nc <- terra::ncol(r)
+      if (is.null(window)) window <- c(1, terra::nrow(r), 1, nc)
+      ncols <- window[4] - window[3] + 1
+      blocks <- .raster_row_blocks(r, window[1], window[2])
+      terra::readStart(r)
+      on.exit(terra::readStop(r), add = TRUE)
+      parts <- vector("list", length(blocks$row))
+      cell_parts <- vector("list", length(blocks$row))
+      for (b in seq_along(blocks$row)) {
+            v <- terra::readValues(r, row = blocks$row[b], nrows = blocks$nrows[b],
+                                   col = window[3], ncols = ncols, dataframe = TRUE)
+            # Same coercion as .select_xy_env() applies to environment columns
+            env <- as.matrix(v)
+            storage.mode(env) <- "double"
+            keep <- which(stats::complete.cases(env))
+            cells <- (blocks$row[b] - 1 + (keep - 1) %/% ncols) * nc +
+                  window[3] + (keep - 1) %% ncols
+            cell_parts[[b]] <- cells
+            parts[[b]] <- cbind(terra::xyFromCell(r, cells),
+                                env[keep, , drop = FALSE])
+      }
+      out <- do.call(rbind, parts)
+      cells <- unlist(cell_parts)
+      if (terra::ncell(r) <= .Machine$integer.max) cells <- as.integer(cells)
+      attr(out, "cells") <- cells
+      out
+}
+
+
 # Normalize input to standard format and strip rows containing any NA.
 #
 # Both pool and focal data flow through this function with identical
@@ -887,7 +987,9 @@
 # they cannot participate meaningfully in distance computations. When any
 # rows are stripped, a `row_map` attribute records the original-row index
 # of each kept row, so downstream code can translate stripped-space indices
-# back to user-space.
+# back to user-space. For a SpatRaster the "original row" is the cell number,
+# and only non-NA cells are ever read (block by block), so memory scales
+# with the usable cells rather than the full grid.
 #
 # - For pool data, downstream code uses row_map to (a) translate
 #   analog_index in pairs-mode results back to the user's pool indexing,
@@ -904,15 +1006,19 @@
 # no remap needed downstream).
 #
 # A `template` attribute is also attached for SpatRaster inputs; it is
-# consumed by .format_output() for rasterization of focal results.
+# consumed by .format_output() for rasterization of focal results. It holds
+# geometry only (no cell values).
 .format_data <- function(r) {
       if (inherits(r, "SpatRaster")) {
             if (!requireNamespace("terra", quietly = TRUE)) {
                   stop("Package 'terra' is required for SpatRaster inputs")
             }
-            df <- terra::as.data.frame(r, xy = TRUE, na.rm = FALSE)
-            df <- .select_xy_env(df)
-            attr(df, "template") <- stats::setNames(terra::setValues(r[[1]], NA), "raster")
+            df <- .read_complete_cells(r)
+            cells <- attr(df, "cells")
+            attr(df, "cells") <- NULL
+            attr(df, "template") <- stats::setNames(terra::rast(r, nlyrs = 1), "raster")
+            attr(df, "row_map") <- if (length(cells) < terra::ncell(r)) cells else NULL
+            return(df)
       } else if (is.matrix(r) || is.data.frame(r)) {
             df <- .select_xy_env(r)
             attr(df, "template") <- NULL
@@ -937,12 +1043,104 @@
       df
 }
 
+# Cell areas of a SpatRaster, without a full-grid area raster where
+# avoidable. Returns a list with:
+#   area_at(cells)  physical geodesic km^2 of the given cells, exactly the
+#                   values of terra::cellSize(r, mask = FALSE, unit = "km")
+#   mean_physical   mean of those areas over every cell of the grid with a
+#                   finite area. With mask = FALSE that is every cell,
+#                   NA (e.g. ocean) cells included, so the mean does not
+#                   depend on the NA mask.
+#   mean_area       the scalar used for D_max normalization, in units
+#                   matching max_geog: mean_physical (km^2) when `lonlat`,
+#                   else planar prod(res(r)). See .compute_cell_area_weights().
+#
+# For lon/lat rasters a cell's area depends only on its row, so areas come
+# from a one-column raster with the same rows (terra computes them the same
+# way internally); memory is O(nrow). Other CRSs need per-cell areas, so the
+# full cellSize raster is computed (in memory or on disk, as terra decides)
+# and read block by block.
+.cell_area_info <- function(r, lonlat = isTRUE(suppressWarnings(terra::is.lonlat(r)))) {
+      if (!requireNamespace("terra", quietly = TRUE)) {
+            stop("Package 'terra' is required to compute cell-area weights",
+                 call. = FALSE)
+      }
+      if (!inherits(r, "SpatRaster")) {
+            stop("Internal error: .cell_area_info requires a SpatRaster",
+                 call. = FALSE)
+      }
+      r <- r[[1]]
+      nc <- terra::ncol(r)
+
+      if (isTRUE(suppressWarnings(terra::is.lonlat(r))) && nc > 1) {
+            onecol <- terra::rast(nrows = terra::nrow(r), ncols = 1,
+                                  xmin = terra::xmin(r),
+                                  xmax = terra::xmin(r) + terra::xres(r),
+                                  ymin = terra::ymin(r), ymax = terra::ymax(r),
+                                  crs = terra::crs(r))
+            a <- terra::values(terra::cellSize(onecol, mask = FALSE, unit = "km"),
+                               mat = FALSE)
+            area_at <- function(cells) a[(cells - 1) %/% nc + 1]
+            # Every row holds nc equal values, so the grid mean is the row mean.
+            finite <- is.finite(a)
+            mean_physical <- if (any(finite)) mean(a[finite]) else NA_real_
+      } else {
+            ar <- terra::cellSize(r, mask = FALSE, unit = "km")
+            area_at <- function(cells) .raster_df(ar, cells)[[1]]
+            s <- 0
+            n <- 0
+            blocks <- .raster_row_blocks(ar)
+            terra::readStart(ar)
+            for (b in seq_along(blocks$row)) {
+                  v <- terra::readValues(ar, row = blocks$row[b], nrows = blocks$nrows[b])
+                  v <- v[is.finite(v)]
+                  s <- s + sum(v)
+                  n <- n + length(v)
+            }
+            terra::readStop(ar)
+            mean_physical <- if (n > 0) s / n else NA_real_
+      }
+
+      if (!is.finite(mean_physical)) {
+            stop("Internal error: cellSize returned no finite values.",
+                 call. = FALSE)
+      }
+      if (mean_physical <= 0) {
+            stop("Internal error: non-positive mean cell area.", call. = FALSE)
+      }
+
+      # mean_area for D_max needs to match max_geog's units. C++ workers
+      # compute distances in:
+      #   - lonlat:    km (Haversine)        -> mean_area in km^2 (physical)
+      #   - projected: projection units      -> mean_area in projection-units^2
+      #                (planar). For non-equal-area projections this differs
+      #                from the physical km^2 mean by a CRS-dependent
+      #                distortion factor; we use planar units here so the
+      #                D_max integral is unit-consistent with max_geog and
+      #                with the planar distances the C++ kernel sees.
+      #                The planar cell size is uniform across the grid.
+      mean_area <- if (isTRUE(lonlat)) {
+            mean_physical
+      } else {
+            res <- terra::res(r)
+            as.numeric(res[1]) * as.numeric(res[2])
+      }
+
+      list(area_at = area_at, mean_physical = mean_physical, mean_area = mean_area)
+}
+
 # Compute cell-area weights for a SpatRaster pool.
 #
+# `cells` selects the cells to return weights for (cell numbers of
+# `pool_raster`, typically a pool's row_map); NULL means every cell. `info`
+# is a .cell_area_info() result, passed in when weights are needed for
+# several cell sets of the same raster (e.g. per tile).
+#
 # Returns a list with:
-#   weights        - length-ncell numeric vector of physical-area-based
-#                    weights, normalized so the mean over finite (non-NA
-#                    cellSize) values is 1.0. Always derived from
+#   weights        - numeric vector (one per requested cell) of
+#                    physical-area-based weights, normalized so the mean
+#                    over all finite cellSize values of the full grid is
+#                    1.0. Always derived from
 #                    terra::cellSize(unit = "km"), which returns physical
 #                    geodesic km^2 regardless of CRS. The mean-1
 #                    normalization makes them dimensionless ratios.
@@ -962,64 +1160,20 @@
 #                    coord types); these serve different purposes and need
 #                    different units.
 #
-# The first layer's NA mask is *not* applied to weights; cells with NA
-# climate values still get a finite area weight (they get filtered out via
-# the climate-NA path during querying anyway).
+# The NA mask is *not* applied to the normalizing mean: NA cells (e.g.
+# ocean) count toward it like any other cell, so the weight unit is "the
+# average cell of the full grid", independent of the mask. Only the
+# requested cells' weights are materialized.
 #
-# Used by build_analog_index() when cell_area_weight is "auto" (and pool is
-# a raster) or TRUE.
-.compute_cell_area_weights <- function(pool_raster) {
-      if (!requireNamespace("terra", quietly = TRUE)) {
-            stop("Package 'terra' is required to compute cell-area weights",
-                 call. = FALSE)
-      }
-      if (!inherits(pool_raster, "SpatRaster")) {
-            stop("Internal error: .compute_cell_area_weights requires a SpatRaster",
-                 call. = FALSE)
-      }
-
-      # Existing weight semantics: physical (geodesic) km^2 from cellSize,
-      # normalized to mean 1. Unchanged from prior versions; aggregation
-      # statistics rely on this being physical-area-based.
-      area <- terra::values(terra::cellSize(pool_raster, mask = FALSE,
-                                            unit = "km"))
-      area <- as.numeric(area)
-
-      finite <- is.finite(area)
-      if (!any(finite)) {
-            stop("Internal error: cellSize returned no finite values.",
-                 call. = FALSE)
-      }
-      mean_area_physical <- mean(area[finite])
-      if (mean_area_physical <= 0 || !is.finite(mean_area_physical)) {
-            stop("Internal error: non-positive mean cell area.", call. = FALSE)
-      }
-
-      weights <- area / mean_area_physical
-
-      # mean_area for D_max needs to match max_geog's units. C++ workers
-      # compute distances in:
-      #   - lonlat:    km (Haversine)        -> mean_area in km^2 (physical)
-      #   - projected: projection units      -> mean_area in projection-units^2
-      #                (planar). For non-equal-area projections this differs
-      #                from the physical km^2 mean by a CRS-dependent
-      #                distortion factor; we use planar units here so the
-      #                D_max integral is unit-consistent with max_geog and
-      #                with the planar distances the C++ kernel sees.
-      is_ll <- suppressWarnings(terra::is.lonlat(pool_raster))
-      mean_area <- if (isTRUE(is_ll)) {
-            mean_area_physical
-      } else {
-            # Planar projection-units^2 = (x-resolution) * (y-resolution).
-            # This is uniform across the raster (a property of the grid),
-            # so no per-cell averaging is needed.
-            r <- terra::res(pool_raster)
-            as.numeric(r[1]) * as.numeric(r[2])
-      }
-
+# Used by build_analog_index() and analog_cv() when cell_area_weight is
+# "auto" (and pool is a raster) or TRUE, and per tile by
+# tiled_analog_search().
+.compute_cell_area_weights <- function(pool_raster, cells = NULL,
+                                       info = .cell_area_info(pool_raster)) {
+      if (is.null(cells)) cells <- seq_len(terra::ncell(pool_raster))
       list(
-            weights   = weights,
-            mean_area = mean_area
+            weights   = info$area_at(cells) / info$mean_physical,
+            mean_area = info$mean_area
       )
 }
 
@@ -1054,14 +1208,15 @@
                   stop("`weight` SpatRaster must have exactly one layer.",
                        call. = FALSE)
             }
-            df <- terra::as.data.frame(weight, xy = FALSE, na.rm = FALSE)
-            if (nrow(df) != n_user) {
+            if (terra::ncell(weight) != n_user) {
                   stop(sprintf(
                         "weight SpatRaster has %d cells but pool has %d rows. They must match.",
-                        nrow(df), n_user
+                        terra::ncell(weight), n_user
                   ), call. = FALSE)
             }
-            w <- as.numeric(df[[1L]])
+            # Read only the pool's kept cells (already in ref ordering).
+            w <- as.numeric(.raster_df(weight, pool_row_map)[[1L]])
+            pool_row_map <- NULL
 
       } else if (is.data.frame(weight)) {
             if (ncol(weight) != 1L) {

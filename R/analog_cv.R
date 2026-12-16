@@ -305,15 +305,11 @@ analog_cv <- function(fun,
       cell_area_weight_vec  <- NULL
       mean_cell_area_global <- NULL
       if (apply_caw_cv) {
-            caw <- .compute_cell_area_weights(pool)
+            # Weights for the kept (non-NA) cells only, so they align with
+            # pool_mat and the per-fold slices.
+            caw <- .compute_cell_area_weights(pool, cells = pool_row_map)
             cell_area_weight_vec  <- caw$weights
             mean_cell_area_global <- caw$mean_area
-            # .compute_cell_area_weights() returns one weight per ORIGINAL cell
-            # (terra::cellSize over the full raster). Subset to the stripped
-            # pool ordering so it aligns with pool_mat and the per-fold slices.
-            if (!is.null(pool_row_map)) {
-                  cell_area_weight_vec <- cell_area_weight_vec[pool_row_map]
-            }
       }
 
       # Detect whether this is a tabulate-mode CV run. Different y semantics
@@ -608,8 +604,15 @@ analog_cv <- function(fun,
                   stop("Package 'terra' is required for SpatRaster inputs",
                        call. = FALSE)
             }
+            if (terra::ncell(obj) != n_user) {
+                  stop("`", arg_name, "` must have exactly ", n_user,
+                       " rows/cells to match pool.", call. = FALSE)
+            }
             nms <- terra::names(obj)
-            mat <- as.matrix(terra::as.data.frame(obj, xy = FALSE, na.rm = FALSE))
+            # Read only the pool's kept cells (already in stripped ordering).
+            mat <- as.matrix(.raster_df(obj, pool_row_map))
+            pool_row_map <- NULL
+            n_user <- nrow(mat)
       } else if (is.data.frame(obj)) {
             nms <- names(obj)
             mat <- as.matrix(obj)
@@ -669,11 +672,13 @@ analog_cv <- function(fun,
                   stop("Package 'terra' is required for SpatRaster `y`.",
                        call. = FALSE)
             }
-            df <- terra::as.data.frame(obj, xy = FALSE, na.rm = FALSE)
-            if (nrow(df) != n_user) {
-                  stop("`y` SpatRaster has ", nrow(df), " cells but pool has ",
+            if (terra::ncell(obj) != n_user) {
+                  stop("`y` SpatRaster has ", terra::ncell(obj), " cells but pool has ",
                        n_user, " rows. They must match.", call. = FALSE)
             }
+            # Read only the pool's kept cells (already in stripped ordering).
+            df <- .raster_df(obj, pool_row_map)
+            pool_row_map <- NULL
             var_names <- names(df)
             cols <- as.list(df)
 

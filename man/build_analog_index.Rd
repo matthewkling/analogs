@@ -73,10 +73,11 @@ multiple per-tile index builds; most users should use one of the
 three options above.
 }
 When \code{"auto"} or \code{TRUE} triggers computation, weights are computed via
-\code{terra::cellSize()} and normalized to mean 1 over finite values, so
-absolute magnitudes of stats like \code{sum_weights} remain comparable to
-the unweighted case. The weights are stored on the returned index and
-used during all subsequent queries.}
+\code{terra::cellSize()} and normalized to mean 1 over all cells of the
+raster grid, NA cells (e.g. ocean) included, so the weight unit does not
+depend on the NA mask and absolute magnitudes of stats like
+\code{sum_weights} remain comparable to the unweighted case. The weights are
+stored on the returned index and used during all subsequent queries.}
 
 \item{mean_cell_area}{Optional scalar mean cell area (in km^2) to attach
 to the index, overriding any value auto-computed from the raster pool.

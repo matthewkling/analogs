@@ -43,7 +43,7 @@
 #'   `TRUE` requires a raster pool. Unlike a non-tiled query, where weights
 #'   are normalized to mean 1 over whatever pool is passed, here weights are
 #'   normalized to mean 1 over the *full pool raster* once at the outer level,
-#'   and the resulting raster is sliced per tile. This keeps absolute
+#'   and each tile takes the weights of its halo cells. This keeps absolute
 #'   magnitudes of weighted stats (e.g. `sum_weights`) consistent across
 #'   tiles.
 #' @param coord_type One of `"auto"` (default), `"lonlat"`, or `"projected"`;
@@ -95,6 +95,16 @@
 #' subset by row. Each focal point belongs to exactly one tile, and focal rows
 #' with missing coordinates are passed with the first tile, so they come back
 #' as `NA` rows just as they would without tiling.
+#'
+#' For lon/lat data, halos are computed on the same sphere the distance
+#' engine uses, and reach every longitude when a pole is within the search
+#' radius. When a lon/lat raster `pool` spans all 360 degrees of longitude, a
+#' halo that crosses the pool's east or west edge (e.g. the antimeridian)
+#' also takes the pool cells on the other side: that tile's pool is passed to
+#' `fun` as a point table of the halo's non-NA cells (with `y`, `weight` and
+#' `covariates` as matching tables), so results match a non-tiled call.
+#' Regional lon/lat rasters do not wrap. Point-table pools are matched by
+#' longitude modulo 360.
 #'
 #' The function requires `geog` to have a finite `max`, as tiling is only beneficial when
 #' geographic distance constraints limit the reference pool size for each
@@ -223,39 +233,27 @@ tiled_analog_search <- function(
             }
       }
 
-      # Compute the globally-consistent normalized cell-area raster AND the
-      # global mean cell area scalar in one pass. Both must use the same
-      # subset of cells (finite cellSize values over the full pool) for
-      # consistency between per-tile aggregation and per-tile D_max
-      # normalization.
-      caw_raster_global   <- NULL
+      # Cell-area weights must be normalized globally, not per tile, so that
+      # absolute magnitudes of weighted stats and per-tile D_max agree across
+      # tiles. Compute the full-grid mean cell area once here (without
+      # materializing a full-grid area raster; see .cell_area_info()), then
+      # look up the weights of each tile's halo cells below. The D_max unit
+      # follows coord_type (lonlat: physical km^2; projected: planar
+      # prod(res(pool))), as in .compute_cell_area_weights().
+      caw_info <- NULL
       mean_cell_area_global <- NULL
       if (apply_caw) {
-            r_area <- terra::cellSize(pool[[1]], mask = FALSE, unit = "km")
-            v <- terra::values(r_area)
-            finite <- is.finite(v)
-            if (!any(finite)) {
-                  stop("Internal error: cellSize returned no finite values.",
-                       call. = FALSE)
-            }
-            mean_area_physical <- mean(v[finite])
-            if (mean_area_physical <= 0 || !is.finite(mean_area_physical)) {
-                  stop("Internal error: non-positive mean cell area.",
-                       call. = FALSE)
-            }
-            caw_raster_global <- r_area / mean_area_physical  # mean-1 normalized
-
-            # Match the per-coord-type units used by .compute_cell_area_weights()
-            # (and consumed by .compute_global_dmax()):
-            #   - lonlat:    physical km^2
-            #   - projected: planar projection-units^2 (prod(res(pool)))
-            mean_cell_area_global <- if (identical(coord_type, "lonlat")) {
-                  mean_area_physical
-            } else {
-                  r <- terra::res(pool)
-                  as.numeric(r[1]) * as.numeric(r[2])
-            }
+            caw_info <- .cell_area_info(pool, lonlat = coord_type == "lonlat")
+            mean_cell_area_global <- caw_info$mean_area
       }
+
+      # A lon/lat raster pool spanning all 360 degrees of longitude wraps:
+      # tiles near its east or west edge draw pool cells from the other side
+      # too (the distance engine itself has no seam). Regional rasters never
+      # wrap. Point pools are selected by longitude modulo 360, which is the
+      # same as a plain range check unless points lie across the seam.
+      pool_wraps <- coord_type == "lonlat" && !pool_pts &&
+            terra::xmax(pool) - terra::xmin(pool) >= 360 - terra::xres(pool) / 2
 
       # Get extents. A point table can span zero width or height (e.g. a
       # single transect); floor the span so tile geometry stays finite.
@@ -324,39 +322,48 @@ tiled_analog_search <- function(
                         }
                   }
 
-                  # Calculate halo bounds using buffer with pixel inflation.
-                  # Point tables carry no CRS, so take it from coord_type; the
-                  # buffer only needs to know whether distances are geodesic.
-                  tile_crs <- if (!x_pts) terra::crs(x) else if (!pool_pts) terra::crs(pool) else
-                        if (coord_type == "lonlat") "EPSG:4326" else ""
-                  tile_vect <- terra::vect(tile_bbox, crs = tile_crs)
-
+                  # Halo: the tile grown by the search radius plus the pixel
+                  # guard. For lon/lat it is computed on the engine's sphere
+                  # and may extend past the pool's longitude edges; for
+                  # projected data it is a planar buffer. Point tables carry
+                  # no CRS, so take it from whichever input has one.
+                  halo <- NULL
                   if (coord_type == "lonlat") {
-                        # Convert both max_geog and pixel buffer to meters
-                        pixel_buffer_m <- pixel_buffer * 111000  # degrees to meters (approximate)
-                        total_buffer <- max_geog * 1000 + pixel_buffer_m
+                        halo <- .lonlat_halo(tile_bbox, max_geog, pad = pixel_buffer)
+                        halo_bbox <- if (pool_pts) NULL else .clamp_ext(halo, pool)
                   } else {
-                        # Both in coordinate units
-                        total_buffer <- max_geog + pixel_buffer
+                        tile_crs <- if (!x_pts) terra::crs(x) else if (!pool_pts) terra::crs(pool) else ""
+                        tile_vect <- terra::vect(tile_bbox, crs = tile_crs)
+                        halo_bbox <- terra::ext(terra::buffer(tile_vect, max_geog + pixel_buffer))
                   }
 
-                  halo_bbox <- terra::ext(terra::buffer(tile_vect, total_buffer))
-
                   # Focal-side inputs are cut to the tile, pool-side inputs to
-                  # the halo: rasters by crop(), point tables by row.
+                  # the halo: rasters by crop(), point tables by row. A
+                  # wrapping halo on a global raster pool is gathered from
+                  # both edges as a point table of the halo's non-NA cells.
                   focal_cut <- if (x_pts) function(v) .subset_rows(v, x_rows) else
                         function(v) terra::crop(v, tile_bbox)
-                  pool_cut <- if (pool_pts) {
-                        pool_rows <- which(.in_bbox(pool, halo_bbox))
-                        function(v) .subset_rows(v, pool_rows)
+                  pieces <- if (pool_wraps) .halo_pieces(halo, pool) else NULL
+                  if (pool_pts) {
+                        pool_rows <- which(if (is.null(halo)) .in_bbox(pool, halo_bbox) else
+                              .in_lonlat_halo(pool, halo))
+                        pool_cut <- function(v) .subset_rows(v, pool_rows)
+                        pool_tile <- pool_cut(pool)
+                  } else if (length(pieces) > 1L) {
+                        pool_tile <- .read_halo_pieces(pool, pieces, halo)
+                        pool_cells <- attr(pool_tile, "cells")
+                        attr(pool_tile, "cells") <- NULL
+                        pool_cut <- function(v) .raster_df(v, pool_cells)
                   } else {
-                        function(v) terra::crop(v, halo_bbox)
+                        pool_cut <- function(v) terra::crop(v, halo_bbox)
+                        pool_tile <- pool_cut(pool)
+                        pool_cells <- if (apply_caw) .crop_cells(pool, pool_tile)
                   }
 
                   # Build argument list for function call
                   fun_args <- list(
                         x = focal_cut(x),
-                        pool = pool_cut(pool),
+                        pool = pool_tile,
                         geog = geog,
                         coord_type = coord_type,
                         progress = FALSE
@@ -374,15 +381,14 @@ tiled_analog_search <- function(
                   if (!is.null(covariates)) fun_args$covariates <- pool_cut(covariates)
                   if (!is.null(weight))     fun_args$weight     <- pool_cut(weight)
 
-                  # Cell-area weights: use the globally-normalized raster's
-                  # values within this tile's halo. We pass a numeric vector
-                  # (extracted from the cropped raster, ordered by cell) so
-                  # that build_analog_index uses these values as-is rather
-                  # than recomputing per-tile (which would give per-tile
-                  # local normalization).
+                  # Cell-area weights: the globally-normalized weights of this
+                  # halo's cells, passed as a numeric vector (one per pool
+                  # row/cell of the tile, in its order) so that
+                  # build_analog_index uses them as-is rather than
+                  # recomputing per tile (which would normalize locally).
                   if (apply_caw) {
-                        caw_tile <- terra::crop(caw_raster_global, halo_bbox)
-                        fun_args$cell_area_weight <- as.numeric(terra::values(caw_tile))
+                        fun_args$cell_area_weight <- .compute_cell_area_weights(
+                              pool, cells = pool_cells, info = caw_info)$weights
 
                         # Pass the global mean_cell_area through to the
                         # helper so any per-tile call with `normalize = TRUE`
@@ -483,6 +489,110 @@ tiled_analog_search <- function(
 }
 
 .subset_rows <- function(v, i) if (is.null(dim(v))) v[i] else v[i, , drop = FALSE]
+
+# Lon/lat halo geometry ------------------------------------------------------
+
+# Earth radius (km) used by the C++ haversine metric (src/metrics.h).
+.earth_radius_km <- 6371.0088
+
+# Bounds of every point within `d_km` (great-circle distance on the engine's
+# sphere) of the lon/lat box `bbox`, grown by `pad` degrees on each side.
+# Latitude grows by d/R. Longitude grows by asin(sin(d/R) / cos(phi)), the
+# widest longitude offset reachable from latitude phi, evaluated at the
+# box's most poleward latitude; when a pole is within reach, every longitude
+# is. The longitude range is not wrapped, so it can extend past +/-180.
+# Returns list(x = c(lo, hi), y = c(lo, hi), all_lon).
+.lonlat_halo <- function(bbox, d_km, pad = 0) {
+      b <- as.vector(bbox)  # xmin, xmax, ymin, ymax
+      # Slightly inflate the radius against floating-point ties at the edge
+      delta <- d_km * (1 + 1e-9) / .earth_radius_km
+      delta_deg <- delta * 180 / pi
+      y <- c(max(-90, b[3] - delta_deg - pad), min(90, b[4] + delta_deg + pad))
+      all_lon <- b[4] + delta_deg >= 90 || b[3] - delta_deg <= -90
+      x <- c(-Inf, Inf)
+      if (!all_lon) {
+            phi <- max(abs(b[3]), abs(b[4])) * pi / 180
+            dlon <- asin(min(1, sin(delta) / cos(phi))) * 180 / pi
+            x <- c(b[1] - dlon - pad, b[2] + dlon + pad)
+            all_lon <- x[2] - x[1] >= 360
+            if (all_lon) x <- c(-Inf, Inf)
+      }
+      list(x = x, y = y, all_lon = all_lon)
+}
+
+# A lon/lat halo clipped to the extent of raster `r`, for crop().
+.clamp_ext <- function(halo, r) {
+      terra::ext(max(halo$x[1], terra::xmin(r)), min(halo$x[2], terra::xmax(r)),
+                 max(halo$y[1], terra::ymin(r)), min(halo$y[2], terra::ymax(r)))
+}
+
+# Rows of point table `d` inside a lon/lat halo, comparing longitudes modulo
+# 360 so that points across the antimeridian are found.
+.in_lonlat_halo <- function(d, halo) {
+      ok <- !is.na(d[, 1]) & !is.na(d[, 2]) &
+            d[, 2] >= halo$y[1] & d[, 2] <= halo$y[2]
+      if (!halo$all_lon) {
+            ok <- ok & (d[, 1] - halo$x[1]) %% 360 <= halo$x[2] - halo$x[1]
+      }
+      ok
+}
+
+# Longitude intervals of a wrapping raster pool `r` (spanning 360 degrees)
+# covered by a halo: the halo's range, plus the parts of it that overflow one
+# edge of `r`, brought in from the other edge. Returns a list of c(lo, hi).
+.halo_pieces <- function(halo, r) {
+      x0 <- terra::xmin(r)
+      x1 <- terra::xmax(r)
+      if (halo$all_lon) return(list(c(x0, x1)))
+      pieces <- list()
+      for (k in c(-1, 0, 1)) {
+            lo <- max(halo$x[1] + 360 * k, x0)
+            hi <- min(halo$x[2] + 360 * k, x1)
+            if (lo < hi) pieces[[length(pieces) + 1L]] <- c(lo, hi)
+      }
+      pieces
+}
+
+# Non-NA cells of raster `r` within the longitude `pieces` and latitude range
+# of `halo`, as a .format_data()-style point table (original coordinates,
+# not shifted) sorted by cell, with the cell numbers in attr(, "cells").
+# Each cell appears once even where pieces touch.
+.read_halo_pieces <- function(r, pieces, halo) {
+      parts <- lapply(pieces, function(p) {
+            w <- .extent_window(r, p[1], p[2], halo$y[1], halo$y[2])
+            if (is.null(w)) return(NULL)
+            .read_complete_cells(r, window = w)
+      })
+      parts <- parts[!vapply(parts, is.null, logical(1))]
+      cells <- unlist(lapply(parts, attr, "cells"))
+      out <- do.call(rbind, parts)
+      o <- order(cells)
+      o <- o[!duplicated(cells[o])]
+      out <- out[o, , drop = FALSE]
+      attr(out, "cells") <- cells[o]
+      out
+}
+
+# Rows and columns of raster `r` (c(row1, row2, col1, col2)) touching the box
+# [xlo, xhi] x [ylo, yhi]; NULL when none do.
+.extent_window <- function(r, xlo, xhi, ylo, yhi) {
+      w <- c(max(1, floor((terra::ymax(r) - yhi) / terra::yres(r)) + 1),
+             min(terra::nrow(r), ceiling((terra::ymax(r) - ylo) / terra::yres(r))),
+             max(1, floor((xlo - terra::xmin(r)) / terra::xres(r)) + 1),
+             min(terra::ncol(r), ceiling((xhi - terra::xmin(r)) / terra::xres(r))))
+      if (w[2] < w[1] || w[4] < w[3]) NULL else w
+}
+
+# Cell numbers in raster `r` of every cell of `sub`, a crop() of `r`, in
+# the cell order of `sub`.
+.crop_cells <- function(r, sub) {
+      row0 <- terra::rowFromY(r, terra::yFromRow(sub, 1))
+      col0 <- terra::colFromX(r, terra::xFromCol(sub, 1))
+      cols <- col0 - 1 + seq_len(terra::ncol(sub))
+      rows <- row0 - 1 + seq_len(terra::nrow(sub))
+      as.vector(outer(cols, (rows - 1) * terra::ncol(r), "+"))
+}
+
 
 # Check that a companion input (y, weight, x_cov, covariates) is aligned with
 # the input it belongs to. NULL passes.

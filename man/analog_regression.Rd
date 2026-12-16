@@ -211,7 +211,8 @@ One of \code{"auto"} (default; on for raster pools, off otherwise), \code{TRUE}
 off). Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
-\code{terra::cellSize()} and normalized to mean 1. When \code{pool} is a
+\code{terra::cellSize()} and normalized to mean 1 over the full raster grid
+(NA cells included). When \code{pool} is a
 pre-built \code{analog_index}, this argument must agree with the index's
 stored configuration: \code{cell_area_weight = FALSE} errors if the index
 was built with cell-area weighting on (rebuild the index instead).}
