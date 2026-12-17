@@ -99,7 +99,6 @@ test_that(".format_data strips fully-NA input to zero rows", {
 })
 
 test_that(".format_data works with SpatRaster input", {
-      skip_if_not_installed("terra")
 
       r <- terra::rast(nrows = 10, ncols = 10, nlyrs = 2,
                        xmin = 0, xmax = 10, ymin = 0, ymax = 10)
@@ -148,7 +147,6 @@ test_that("build_analog_index without NAs has pool_row_map NULL and equal n_pool
 })
 
 test_that("build_analog_index strips cell_area_weight to align with ref_data", {
-      skip_if_not_installed("terra")
 
       r <- terra::rast(nrows = 10, ncols = 10, nlyrs = 2,
                        xmin = -1, xmax = 1, ymin = -1, ymax = 1,
@@ -473,7 +471,6 @@ test_that("pairs-mode k>1 remaps `index` column to original focal indexing", {
 })
 
 test_that("focal SpatRaster with NA cells rasterizes correctly post-strip", {
-      skip_if_not_installed("terra")
 
       # Pool: clean projected matrix
       set.seed(104)
@@ -505,7 +502,6 @@ test_that("focal SpatRaster with NA cells rasterizes correctly post-strip", {
 })
 
 test_that("x_cov is correctly stripped to align with NA-stripped focal", {
-      skip_if_not_installed("terra")
 
       # Build a focal raster with NA cells
       r <- terra::rast(nrows = 6, ncols = 6, nlyrs = 2,

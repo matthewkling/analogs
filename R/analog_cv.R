@@ -600,10 +600,6 @@ analog_cv <- function(fun,
       # stripped ordering used by pool_mat and the inner calls.
       n_user <- if (is.null(pool_row_map)) n_pool else n_pool_original
       if (inherits(obj, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster inputs",
-                       call. = FALSE)
-            }
             if (terra::ncell(obj) != n_user) {
                   stop("`", arg_name, "` must have exactly ", n_user,
                        " rows/cells to match pool.", call. = FALSE)
@@ -668,10 +664,6 @@ analog_cv <- function(fun,
       n_user <- if (is.null(pool_row_map)) n_pool else n_pool_original
 
       if (inherits(obj, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster `y`.",
-                       call. = FALSE)
-            }
             if (terra::ncell(obj) != n_user) {
                   stop("`y` SpatRaster has ", terra::ncell(obj), " cells but pool has ",
                        n_user, " rows. They must match.", call. = FALSE)
@@ -1123,9 +1115,6 @@ analog_cv <- function(fun,
 # Reassemble CV result as a SpatRaster when pool was a SpatRaster
 .cv_to_raster <- function(res_df, template, pool_row_map = NULL,
                           n_cells = NULL) {
-      if (!requireNamespace("terra", quietly = TRUE)) {
-            stop("Package 'terra' required for SpatRaster output.", call. = FALSE)
-      }
       drop_cols <- intersect(c("index", "x", "y"), names(res_df))
       data_cols <- setdiff(names(res_df), drop_cols)
 

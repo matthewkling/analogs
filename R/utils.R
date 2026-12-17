@@ -347,10 +347,6 @@
 
       # Handle SpatRaster input
       if (inherits(covariates, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster covariates", call. = FALSE)
-            }
-
             if (terra::ncell(covariates) != n_user) {
                   stop(sprintf(
                         "covariates SpatRaster has %d cells but pool has %d rows. They must match.",
@@ -443,10 +439,6 @@
 
       # Handle SpatRaster input
       if (inherits(y, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster 'y'", call. = FALSE)
-            }
-
             # Check dimensions match user-supplied pool size
             if (terra::ncell(y) != n_user) {
                   stop(sprintf(
@@ -548,9 +540,6 @@
       values_names <- NULL
 
       if (inherits(y, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster 'y'", call. = FALSE)
-            }
             if (terra::ncell(y) != n_user) {
                   stop(sprintf(
                         "y SpatRaster has %d cells but pool has %d rows. They must match.",
@@ -724,9 +713,6 @@
 
       # Convert to matrix if needed
       if (inherits(x_cov, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster x_cov", call. = FALSE)
-            }
             if (terra::ncell(x_cov) != n_user) {
                   stop(sprintf(
                         "x_cov must have same number of rows as focal data (%d), but has %d rows",
@@ -1010,9 +996,6 @@
 # geometry only (no cell values).
 .format_data <- function(r) {
       if (inherits(r, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster inputs")
-            }
             df <- .read_complete_cells(r)
             cells <- attr(df, "cells")
             attr(df, "cells") <- NULL
@@ -1061,10 +1044,6 @@
 # full cellSize raster is computed (in memory or on disk, as terra decides)
 # and read block by block.
 .cell_area_info <- function(r, lonlat = isTRUE(suppressWarnings(terra::is.lonlat(r)))) {
-      if (!requireNamespace("terra", quietly = TRUE)) {
-            stop("Package 'terra' is required to compute cell-area weights",
-                 call. = FALSE)
-      }
       if (!inherits(r, "SpatRaster")) {
             stop("Internal error: .cell_area_info requires a SpatRaster",
                  call. = FALSE)
@@ -1200,10 +1179,6 @@
       n_user <- if (is.null(pool_row_map)) n_ref else n_pool_original
 
       if (inherits(weight, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster weight",
-                       call. = FALSE)
-            }
             if (terra::nlyr(weight) != 1L) {
                   stop("`weight` SpatRaster must have exactly one layer.",
                        call. = FALSE)
@@ -1284,8 +1259,7 @@
                            cell_area_weight_applied = FALSE,
                            weight_provided = FALSE){
 
-      if(! requireNamespace("terra", quietly = TRUE) || # terra not available
-         is.null(attr(x, "template")) || # x wasn't a raster
+      if(is.null(attr(x, "template")) || # x wasn't a raster
          (any(stat == "none") && (k != 1 || select == "all")) || # query not compatible
          nrow(out) != terra::ncell(attr(x, "template")) # data not compatible (e.g. called from tune_index_res)
       ){

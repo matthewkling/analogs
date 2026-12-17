@@ -32,10 +32,6 @@ query_analog_index <- function(x,
       # can reconstruct full-length output and validate user-supplied
       # focal-keyed inputs (x_cov) against the user's actual input shape.
       n_focal_original <- if (inherits(x, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster inputs",
-                       call. = FALSE)
-            }
             terra::ncell(x)
       } else {
             nrow(x)

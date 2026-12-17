@@ -389,9 +389,6 @@ test_that("analog_search handles user-supplied values correctly", {
 
 test_that("analog_search handles raster output correctly", {
 
-      skip_if_not_installed("terra")
-
-      requireNamespace("terra", quietly = TRUE)
 
       focal <- terra::rast(matrix(runif(100), 10), crs = "EPSG:4326")
       ref <- terra::rast(matrix(runif(100), 10), crs = "EPSG:4326")

@@ -325,7 +325,6 @@ test_that("fft trims the grid to where focals can reach pool points", {
 
 
 test_that("fft works with projected raster inputs and normalization", {
-      skip_if_not_installed("terra")
       set.seed(4)
       r <- terra::rast(nrows = 40, ncols = 40, ext = terra::ext(0, 4e5, 0, 4e5),
                        crs = "EPSG:32633")
@@ -396,7 +395,6 @@ test_that("fft check works with leave-one-out", {
 
 
 test_that("fft runs through tiled_analog_search and matches untiled fft", {
-      skip_if_not_installed("terra")
       set.seed(4)
       r <- terra::rast(nrows = 80, ncols = 80, ext = terra::ext(0, 8e4, 0, 8e4),
                        crs = "EPSG:32633")

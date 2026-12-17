@@ -615,7 +615,6 @@ test_that("analog_regression x_covariates accepts column-reordered input", {
 
 
 test_that("analog_regression with x_covariates works on SpatRaster inputs", {
-      skip_if_not_installed("terra")
 
       set.seed(42)
       r <- terra::rast(matrix(runif(100), 10), crs = "EPSG:32611")

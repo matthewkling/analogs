@@ -119,13 +119,6 @@ mahalanobis_transform <- function(x, pool = NULL, center = TRUE, scale = TRUE,
       x_is_raster    <- inherits(x, "SpatRaster")
       pool_is_raster <- !is.null(pool) && inherits(pool, "SpatRaster")
 
-      if (x_is_raster || pool_is_raster) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster inputs",
-                       call. = FALSE)
-            }
-      }
-
       # Prepare each input into a uniform internal representation:
       #   $coords_full : full-length xy coords (NAs preserved)   -- matrix/df only
       #   $env_full   : full-length environmental matrix (NAs preserved) -- matrix/df only

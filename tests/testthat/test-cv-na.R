@@ -9,7 +9,6 @@
 # analog_search()/analog_regression() call.
 
 make_pool_raster_with_na <- function(seed = 1, nc = 12, nr = 12, n_na = 7) {
-      skip_if_not_installed("terra")
       set.seed(seed)
       n <- nc * nr
       cwd <- rnorm(n)
@@ -28,7 +27,6 @@ make_pool_raster_with_na <- function(seed = 1, nc = 12, nr = 12, n_na = 7) {
 
 
 test_that("analog_cv accepts a raster y against an NA-containing raster pool", {
-      skip_if_not_installed("terra")
       f <- make_pool_raster_with_na()
       hist <- f$rast
 
@@ -52,7 +50,6 @@ test_that("analog_cv accepts a raster y against an NA-containing raster pool", {
 
 
 test_that("CV result aligns with an equivalent direct analog_search call", {
-      skip_if_not_installed("terra")
       # Larger, denser raster so a self-excluded weighted mean is finite on
       # plenty of cells in BOTH runs (toy 12x12 grids with tight kernels can
       # leave most focals analog-less, giving no overlap to compare).
@@ -105,7 +102,6 @@ test_that("CV result aligns with an equivalent direct analog_search call", {
 
 
 test_that("analog_cv handles a full-length vector y with NA raster pool", {
-      skip_if_not_installed("terra")
       f <- make_pool_raster_with_na()
       hist <- f$rast
 
@@ -128,7 +124,6 @@ test_that("analog_cv handles a full-length vector y with NA raster pool", {
 
 
 test_that("covariates raster is aligned under regression CV with NA pool", {
-      skip_if_not_installed("terra")
       f <- make_pool_raster_with_na()
       hist <- f$rast
       eco_var <- hist$CWD
@@ -154,7 +149,6 @@ test_that("covariates raster is aligned under regression CV with NA pool", {
 
 
 test_that("wrong-length y still errors against original pool size", {
-      skip_if_not_installed("terra")
       f <- make_pool_raster_with_na()
       hist <- f$rast
 

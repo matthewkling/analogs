@@ -16,7 +16,6 @@
 # Cell areas shrink toward the poles, so lonlat raster aggregations should
 # differ from the unweighted (matrix) equivalent.
 .lonlat_pool_raster <- function(nx = 20, ny = 20, seed = 1L) {
-      skip_if_not_installed("terra")
       set.seed(seed)
       r <- terra::rast(ncol = nx, nrow = ny,
                        xmin = -10, xmax = 10,
@@ -31,7 +30,6 @@
 # --- Cell-area weights ------------------------------------------------------
 
 test_that("cell_area_weight changes aggregation results on a lonlat raster", {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
 
@@ -72,7 +70,6 @@ test_that("cell_area_weight changes aggregation results on a lonlat raster", {
 
 
 test_that('cell_area_weight = "auto" is on for raster pool, off for matrix pool', {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
 
@@ -99,7 +96,6 @@ test_that("cell_area_weight = TRUE errors on non-raster pool", {
 
 
 test_that("cell_area_weight reconciliation between query and pre-built index", {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
       focal <- data.frame(x = c(0, 0), y = c(40, 70), env1 = c(0, 0))
@@ -212,7 +208,6 @@ test_that("NA weights are treated as 0 (point excluded)", {
 # --- Composition ------------------------------------------------------------
 
 test_that("user weight composes multiplicatively with cell-area weight", {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
       n_pool <- terra::ncell(pool)
@@ -290,7 +285,6 @@ test_that("negative weights error", {
 
 
 test_that("weight accepts vector, single-column matrix/df, single-layer raster", {
-      skip_if_not_installed("terra")
 
       d <- sim_test_data()
       n_ref <- nrow(d$ref)
@@ -360,7 +354,6 @@ test_that("pair mode emits weight columns conditionally", {
 
 
 test_that("pair mode emits area_weight column when cell-area weights are active", {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
       focal <- data.frame(x = c(0, 0), y = c(40, 70), env1 = c(0, 0))
@@ -378,7 +371,6 @@ test_that("pair mode emits area_weight column when cell-area weights are active"
 
 
 test_that('cell_area_weight = "auto" is off for pair queries on a raster pool', {
-      skip_if_not_installed("terra")
 
       pool <- .lonlat_pool_raster()
       focal <- data.frame(x = c(0, 0), y = c(40, 70), env1 = c(0, 0))
@@ -518,7 +510,6 @@ test_that("numeric cell_area_weight cannot be applied to pre-built index in anal
 # --- tiled_analog_search ----------------------------------------------------
 
 test_that("tiled_analog_search forwards weight raster and matches non-tiled result", {
-      skip_if_not_installed("terra")
 
       # Use an extent clearly outside lonlat bounds so the coord_type
       # auto-detector unambiguously returns "projected" in both the
@@ -569,7 +560,6 @@ test_that("tiled_analog_search forwards weight raster and matches non-tiled resu
 
 
 test_that("tiled_analog_search applies cell_area_weight with global normalization", {
-      skip_if_not_installed("terra")
 
       set.seed(11)
       pool <- terra::rast(ncol = 24, nrow = 24,
@@ -609,7 +599,6 @@ test_that("tiled_analog_search applies cell_area_weight with global normalizatio
 
 
 test_that("tiled_analog_search crops covariates per tile (regression bugfix)", {
-      skip_if_not_installed("terra")
 
       set.seed(13)
       pool <- terra::rast(ncol = 20, nrow = 20,
@@ -686,7 +675,6 @@ test_that("analog_cv accepts and forwards `weight` (LOO)", {
 
 
 test_that("analog_cv k-fold preserves global cell-area normalization", {
-      skip_if_not_installed("terra")
 
       set.seed(19)
       pool <- terra::rast(ncol = 12, nrow = 12,

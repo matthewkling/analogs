@@ -260,7 +260,6 @@ test_that("cv_performance errors when obs/residual columns are missing", {
 
 
 test_that("cv_performance works on SpatRaster CV output", {
-      skip_if_not_installed("terra")
 
       set.seed(42)
       r <- terra::rast(matrix(runif(100), 10), crs = "EPSG:32611")
@@ -534,7 +533,6 @@ test_that("categorical detection: empty CV result errors clearly", {
 
 
 test_that("categorical CV from raster input errors with a hint", {
-      skip_if_not_installed("terra")
       # Build a SpatRaster whose layer names match the single-y categorical
       # pattern (obs, primary, brier). This triggers categorical detection,
       # at which point cv_performance should error with a hint about

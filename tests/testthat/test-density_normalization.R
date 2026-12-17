@@ -119,7 +119,6 @@ test_that(".compute_global_dmax matches numerical integration for each kernel", 
 # ---------- 2. D / D_max clusters near 1 on uniform-environmental pool -----------
 
 test_that("normalize on uniform-environmental raster gives D/D_max ~ 1", {
-      skip_if_not_installed("terra")
 
       pool <- make_uniform_env_raster(n = 40, extent_m = 1e6)
 
@@ -154,7 +153,6 @@ test_that("normalize on uniform-environmental raster gives D/D_max ~ 1", {
 # ---------- 3. auto-resolution behavior --------------------------------------
 
 test_that("normalize = 'auto' resolves TRUE for raster + caw + environmental kernel + finite max_geog", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 20)
 
       res <- analog_density(
@@ -167,7 +165,6 @@ test_that("normalize = 'auto' resolves TRUE for raster + caw + environmental ker
 })
 
 test_that("normalize = 'auto' resolves FALSE for non-raster pool", {
-      skip_if_not_installed("terra")
       pool_r <- make_test_raster(n = 15)
       pool_df <- terra::as.data.frame(pool_r, xy = TRUE, na.rm = FALSE)
       pool_df <- pool_df[stats::complete.cases(pool_df), ]
@@ -182,7 +179,6 @@ test_that("normalize = 'auto' resolves FALSE for non-raster pool", {
 })
 
 test_that("normalize = 'auto' resolves TRUE for uniform and geo-only kernels", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 20)
 
       # uniform kernel + sum_weights: now supported (D_max well-defined
@@ -210,7 +206,6 @@ test_that("normalize = 'auto' resolves TRUE for uniform and geo-only kernels", {
 })
 
 test_that("normalize = 'auto' resolves FALSE when stat lacks normalizable columns", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 20)
 
       # stat = "count": no normalizable column. auto -> FALSE.
@@ -227,7 +222,6 @@ test_that("normalize = 'auto' resolves FALSE when stat lacks normalizable column
 # ---------- 4. Explicit TRUE errors when preconditions fail -----------------
 
 test_that("normalize = TRUE errors when max_geog is missing", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 15)
 
       expect_error(
@@ -242,7 +236,6 @@ test_that("normalize = TRUE errors when max_geog is missing", {
 })
 
 test_that("normalize = TRUE silently no-ops when stat has no normalizable column", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 15)
 
       # stat = "count" with kernel = NULL is fine; normalize = TRUE should
@@ -265,7 +258,6 @@ test_that("normalize = TRUE silently no-ops when stat has no normalizable column
 # ---------- 5. normalize = FALSE matches raw sum_weights --------------------
 
 test_that("normalize = FALSE returns raw sum_weights (no D_max scaling)", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 20)
 
       res_norm <- analog_density(
@@ -295,7 +287,6 @@ test_that("normalize = FALSE returns raw sum_weights (no D_max scaling)", {
 
 
 test_that("uniform kernel + max_env: D/D_max equals fraction-of-disk-passing-max_env", {
-      skip_if_not_installed("terra")
       # For kernel = "uniform", every accepted neighbor contributes weight
       # 1, so sum_weights == count of (geo-passing AND env-passing)
       # neighbors. D_max is the kernel-weighted disk integral, which for
@@ -326,7 +317,6 @@ test_that("uniform kernel + max_env: D/D_max equals fraction-of-disk-passing-max
 # ---------- 6. Tiled vs non-tiled equivalence -------------------------------
 
 test_that("tiled_analog_search produces same normalized output as non-tiled", {
-      skip_if_not_installed("terra")
       # Note on grid choice: we use n = 40 deliberately. At certain pool
       # resolutions the disk count for a hard `max_geog` cutoff sits right
       # at a Gauss-circle-problem boundary -- tiny floating-point
@@ -381,7 +371,6 @@ test_that("tiled_analog_search produces same normalized output as non-tiled", {
 # ---------- 7. analog_cv preserves normalization ----------------------------
 
 test_that("analog_cv k-fold uses globally consistent mean_cell_area", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 25, extent_m = 1e6)
       y <- terra::values(pool)[, 1] + stats::rnorm(terra::ncell(pool), sd = 0.05)
 
@@ -416,7 +405,6 @@ test_that("analog_cv k-fold uses globally consistent mean_cell_area", {
 # ---------- 8. tabulate columns are normalized -------------------------------
 
 test_that("tabulate columns get divided by D_max under normalize = TRUE", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 20)
       n <- terra::ncell(pool)
       y <- factor(sample(c("a", "b", "c"), n, replace = TRUE))
@@ -468,7 +456,6 @@ test_that("tabulate columns get divided by D_max under normalize = TRUE", {
 # ---------- 9. D_max attribute is exposed -----------------------------------
 
 test_that("D_max and normalize attributes are exposed on result", {
-      skip_if_not_installed("terra")
       pool <- make_test_raster(n = 15)
 
       # data.frame mode

@@ -267,10 +267,6 @@ analog_regression <- function(
 
       # Validate row/cell count
       n_focals <- if (is_raster_result) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster result.",
-                       call. = FALSE)
-            }
             terra::ncell(result)
       } else {
             nrow(result)
@@ -340,10 +336,6 @@ analog_regression <- function(
 #' @keywords internal
 .coerce_xcov_to_matrix <- function(x_covariates, cov_names) {
       if (inherits(x_covariates, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster x_covariates.",
-                       call. = FALSE)
-            }
             nms <- terra::names(x_covariates)
             mat <- as.matrix(terra::as.data.frame(x_covariates,
                                                   xy = FALSE, na.rm = FALSE))
@@ -377,10 +369,6 @@ analog_regression <- function(
 #' @keywords internal
 nrow_of <- function(obj) {
       if (inherits(obj, "SpatRaster")) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster inputs.",
-                       call. = FALSE)
-            }
             return(terra::ncell(obj))
       }
       if (is.null(dim(obj))) return(length(obj))

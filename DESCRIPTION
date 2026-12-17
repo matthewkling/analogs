@@ -33,12 +33,12 @@ Imports:
     progressr (>= 0.13.0),
     Rcpp (>= 1.0.0),
     RcppParallel (>= 5.0.0),
-    stats
+    stats,
+    terra
 Suggests: 
     geosphere,
     knitr,
     rmarkdown,
-    terra,
     testthat (>= 3.0.0),
     withr
 SystemRequirements: C++17

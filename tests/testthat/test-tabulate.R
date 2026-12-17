@@ -247,7 +247,6 @@ test_that("tabulate works with select = 'knn_env' (Hoecker-style AIM)", {
 
 
 test_that("tabulate raster-in / raster-out yields K layers per input layer", {
-      skip_if_not_installed("terra")
       n_side <- 8
       r_env <- terra::rast(nrows = n_side, ncols = n_side,
                             xmin = 0, xmax = n_side, ymin = 0, ymax = n_side,

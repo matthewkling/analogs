@@ -238,7 +238,6 @@ test_that("build_analog_index works with downsampling", {
 # rasters whose CRS is unknown.
 
 test_that(".detect_geo prefers SpatRaster CRS over coordinate magnitudes", {
-      skip_if_not_installed("terra")
 
       # Pool with projected CRS but coordinate values that fall inside lonlat
       # bounds (xmin/xmax/ymin/ymax all in [-180, 180] / [-90, 90]). Without
@@ -259,7 +258,6 @@ test_that(".detect_geo prefers SpatRaster CRS over coordinate magnitudes", {
 
 
 test_that(".detect_geo recognizes a lonlat SpatRaster", {
-      skip_if_not_installed("terra")
 
       r <- terra::rast(ncol = 5, nrow = 5,
                        xmin = -10, xmax = 10, ymin = 30, ymax = 50,
@@ -271,7 +269,6 @@ test_that(".detect_geo recognizes a lonlat SpatRaster", {
 
 
 test_that(".detect_geo falls back to magnitude when SpatRaster CRS is unknown", {
-      skip_if_not_installed("terra")
 
       r <- terra::rast(ncol = 5, nrow = 5,
                        xmin = 0, xmax = 24, ymin = 0, ymax = 24,
@@ -300,7 +297,6 @@ test_that(".detect_geo magnitude check works for matrix/data.frame inputs", {
 
 
 test_that("build_analog_index auto-detect uses CRS when pool is a SpatRaster", {
-      skip_if_not_installed("terra")
 
       # Same setup as the .detect_geo test — coords inside lonlat bounds, but
       # CRS is projected. Build the index and confirm the resolved coord_type.

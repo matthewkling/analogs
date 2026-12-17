@@ -624,16 +624,14 @@ is_analog_index <- function(x) {
       # or CRS recognized neither as lonlat nor as a known projection).
       if (!is.null(input) &&
           (inherits(input, "SpatRaster") || inherits(input, "SpatVector"))) {
-            if (requireNamespace("terra", quietly = TRUE)) {
-                  # terra::is.lonlat() emits a "[is.lonlat] unknown crs"
-                  # warning when CRS is missing, then returns NA. We treat
-                  # NA as a fallback signal, so suppress the warning to
-                  # avoid noise on legitimate no-CRS inputs.
-                  is_ll <- suppressWarnings(terra::is.lonlat(input))
-                  if (isTRUE(is_ll))  return("lonlat")
-                  if (isFALSE(is_ll)) return("projected")
-                  # is.na(is_ll): unknown CRS; fall through to magnitude check.
-            }
+            # terra::is.lonlat() emits a "[is.lonlat] unknown crs"
+            # warning when CRS is missing, then returns NA. We treat
+            # NA as a fallback signal, so suppress the warning to
+            # avoid noise on legitimate no-CRS inputs.
+            is_ll <- suppressWarnings(terra::is.lonlat(input))
+            if (isTRUE(is_ll))  return("lonlat")
+            if (isFALSE(is_ll)) return("projected")
+            # is.na(is_ll): unknown CRS; fall through to magnitude check.
       }
 
       lon_rng <- range(xy[, 1], na.rm = TRUE)

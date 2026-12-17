@@ -4,16 +4,32 @@
 \alias{example_rasters}
 \title{Example spatiotemporal climate rasters}
 \usage{
-example_rasters()
+example_rasters(aggregate = 1)
+}
+\arguments{
+\item{aggregate}{Positive integer aggregation factor. Values greater than 1
+coarsen both rasters by averaging blocks of \code{aggregate} x \code{aggregate}
+cells (via \code{terra::aggregate()}), which is useful for fast examples. The
+default, 1, returns the data at full resolution.}
 }
 \value{
-a list of two SpatRasters, each with two layers (CWD, AET).
+a list of two SpatRasters, \code{historic} and \code{future}, each with two
+layers (CWD, AET).
 }
 \description{
 Load example climate data rasters covering a portion of western North America
-at ~5 km resolution. Requires the \code{terra} package. The data are for two time
+at ~5 km resolution. The data are for two time
 periods (recent decades and future: year 2041-2070, scenario SSP585, model gfdl-esm4).
 For each period, the data has a raster containing two scaled climate variables
 (climatic water deficit (CWD) and actual evapotranspiration (AET)), which
 were derived using raw data from CHELSA v2 (Karger et al. 2017).
+}
+\examples{
+clim <- example_rasters()
+clim$historic
+
+# Coarsened 4x, as used in other examples to keep run times short
+clim <- example_rasters(aggregate = 4)
+terra::plot(clim$historic)
+
 }

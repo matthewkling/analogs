@@ -137,9 +137,6 @@ tiled_analog_search <- function(
             progress = TRUE
 ) {
       # Validation
-      if (!requireNamespace("terra", quietly = TRUE)) {
-            stop("package `terra` is required for tiled_analog_search")
-      }
       coord_type <- match.arg(coord_type)
       x_pts    <- .is_point_table(x)
       pool_pts <- .is_point_table(pool)

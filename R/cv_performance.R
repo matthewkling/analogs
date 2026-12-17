@@ -696,10 +696,6 @@ cv_performance <- function(x, outcome_type = "auto", weights = NULL) {
 
       is_raster <- inherits(x, "SpatRaster")
       if (is_raster) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster input.",
-                       call. = FALSE)
-            }
             col_names <- terra::names(x)
             n_rows <- terra::ncell(x)
       } else if (is.data.frame(x)) {
@@ -803,10 +799,6 @@ cv_performance <- function(x, outcome_type = "auto", weights = NULL) {
       is_raster <- inherits(x, "SpatRaster")
 
       if (is_raster) {
-            if (!requireNamespace("terra", quietly = TRUE)) {
-                  stop("Package 'terra' is required for SpatRaster input.",
-                       call. = FALSE)
-            }
             nms <- terra::names(x)
             vals <- as.matrix(terra::as.data.frame(x, xy = FALSE, na.rm = FALSE))
             colnames(vals) <- nms
