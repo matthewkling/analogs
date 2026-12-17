@@ -618,7 +618,7 @@ test_that("analog_regression with x_covariates works on SpatRaster inputs", {
       skip_if_not_installed("terra")
 
       set.seed(42)
-      r <- terra::rast(matrix(runif(100), 10))
+      r <- terra::rast(matrix(runif(100), 10), crs = "EPSG:32611")
       names(r) <- "var1"
       yr <- terra::setValues(r, rnorm(100))
       names(yr) <- "y"

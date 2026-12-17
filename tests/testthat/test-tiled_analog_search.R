@@ -44,10 +44,10 @@ test_that("point x and point pool match the non-tiled result exactly", {
       d <- point_fixture()
       untiled <- do.call(analog_impact, c(list(x = d$focal, pool = d$pool, y = d$y,
                                                coord_type = "projected"), d$args))
-      tiled <- do.call(tiled_analog_search,
+      tiled <- suppressWarnings(do.call(tiled_analog_search,
                        c(list(x = d$focal, pool = d$pool, y = d$y, n_tiles = 6,
                               fun = analog_impact, coord_type = "projected",
-                              progress = FALSE), d$args))
+                              progress = FALSE), d$args)))
       expect_equal(strip_meta(tiled), strip_meta(untiled))
       expect_true(all(is.na(tiled[c(5, 9), "weighted_mean_a"])))
 })
@@ -57,10 +57,10 @@ test_that("point x with point pool forwards and subsets weight", {
       w <- runif(nrow(d$pool))
       untiled <- do.call(analog_impact, c(list(x = d$focal, pool = d$pool, y = d$y, weight = w,
                                                coord_type = "projected"), d$args))
-      tiled <- do.call(tiled_analog_search,
+      tiled <- suppressWarnings(do.call(tiled_analog_search,
                        c(list(x = d$focal, pool = d$pool, y = d$y, weight = w, n_tiles = 6,
                               fun = analog_impact, coord_type = "projected",
-                              progress = FALSE), d$args))
+                              progress = FALSE), d$args)))
       expect_equal(strip_meta(tiled), strip_meta(untiled))
 })
 
@@ -352,9 +352,9 @@ test_that("data.frame y works with an empty pool, as in a tile with no pool in i
       focal <- rbind(d$focal, far)
       untiled <- do.call(analog_impact, c(list(x = focal, pool = d$pool, y = d$y,
                                                coord_type = "projected"), d$args))
-      tiled <- do.call(tiled_analog_search,
+      tiled <- suppressWarnings(do.call(tiled_analog_search,
                        c(list(x = focal, pool = d$pool, y = d$y, n_tiles = 30,
                               fun = analog_impact, coord_type = "projected",
-                              progress = FALSE), d$args))
+                              progress = FALSE), d$args)))
       expect_equal(strip_meta(tiled), strip_meta(untiled))
 })

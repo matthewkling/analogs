@@ -411,9 +411,9 @@ test_that("fft runs through tiled_analog_search and matches untiled fft", {
                    stat = c("weighted_mean", "sum_weights"), method = "fft")
 
       untiled <- do.call(analog_impact, c(list(x = fut, pool = pool, y = y), args))
-      tiled <- do.call(tiled_analog_search,
+      tiled <- suppressWarnings(do.call(tiled_analog_search,
                        c(list(x = fut, pool = pool, y = y, n_tiles = 4,
-                              fun = analog_impact, progress = FALSE), args))
+                              fun = analog_impact, progress = FALSE), args)))
 
       u <- terra::values(untiled[["weighted_mean"]])[, 1]
       t <- terra::values(tiled[["weighted_mean"]])[, 1]
@@ -440,9 +440,9 @@ test_that("fft runs through tiled_analog_search with point tables", {
                    coord_type = "projected")
 
       untiled <- do.call(analog_impact, c(list(x = focal, pool = pool, y = y), args))
-      tiled <- do.call(tiled_analog_search,
+      tiled <- suppressWarnings(do.call(tiled_analog_search,
                        c(list(x = focal, pool = pool, y = y, n_tiles = 4,
-                              fun = analog_impact, progress = FALSE), args))
+                              fun = analog_impact, progress = FALSE), args)))
 
       expect_identical(tiled$index, untiled$index)
       u <- untiled$weighted_mean

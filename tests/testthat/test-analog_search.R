@@ -393,8 +393,8 @@ test_that("analog_search handles raster output correctly", {
 
       requireNamespace("terra", quietly = TRUE)
 
-      focal <- terra::rast(matrix(runif(100), 10))
-      ref <- terra::rast(matrix(runif(100), 10))
+      focal <- terra::rast(matrix(runif(100), 10), crs = "EPSG:4326")
+      ref <- terra::rast(matrix(runif(100), 10), crs = "EPSG:4326")
 
       # aggregation mode
       result <- analog_search(
