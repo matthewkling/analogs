@@ -109,11 +109,11 @@
 #'
 #' \itemize{
 #'   \item **Geographically weighted regression** (`select = "all"` or
-#'     `"knn_geog"`, with `max_geog` and geographic weights): Local spatial
+#'     `"knn_geog"`, with a weighted `geog` kernel): Local spatial
 #'     regression using geographic proximity to define and weight neighborhoods,
 #'     equivalent to GWR.
 #'   \item **Environmental-nearest regression** (`select = "knn_env"`, with
-#'     `max_geog` and `k`): Fixed-size neighborhoods of the k most similar
+#'     a `geog` threshold and `k`): Fixed-size neighborhoods of the k most similar
 #'     environments within geographic range.
 #' }
 #'

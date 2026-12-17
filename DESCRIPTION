@@ -2,14 +2,30 @@ Package: analogs
 Type: Package
 Title: Climate Analog Search Tools
 Version: 0.0.0.9000
-Author: Matthew Kling
-Maintainer: Matthew Kling <mattkling@berkeley.edu>
-Description: Analyze spatial climate change patterns using fast climate analog queries, including analog velocity, analog availability, analog intensity, and analog impact assessment.
+Authors@R: c(
+    person("Matthew", "Kling", email = "mattkling@berkeley.edu",
+           role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0000-0001-9073-4240")),
+    person("Martin", "Reinecke", role = "ctb",
+           comment = "Author of bundled pocketfft library"),
+    person("Peter", "Bell", role = "ctb",
+           comment = "Author of bundled pocketfft library")
+    )
+Description: Fast neighborhood searches across combined climate and
+    geographic space for climate analog analysis. A spatially indexed,
+    multithreaded search engine selects analog locations by environmental
+    similarity, geographic proximity, or both, and optionally summarizes
+    them with counts, kernel-weighted means, local regressions, or other
+    statistics. Wrapper functions implement common analyses including
+    climate velocity (Hamann et al. (2015) <doi:10.1111/gcb.12736>), analog
+    impact models, analog availability and density, climate novelty and
+    similarity (Mahony et al. (2017) <doi:10.1111/gcb.13645>), and
+    geographically weighted regression, with tools for cross-validation and
+    tiled processing of large rasters.
 License: MIT + file LICENSE
 Copyright: Matthew Kling; src/pocketfft_hdronly.h is copyright its
     authors (see inst/COPYRIGHTS).
 Encoding: UTF-8
-LazyData: true
 Roxygen: list(markdown = TRUE)
 LinkingTo: Rcpp, RcppParallel
 Depends: R (>= 3.5.0)

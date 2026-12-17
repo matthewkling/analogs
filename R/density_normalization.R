@@ -169,7 +169,8 @@
       # kernel and is well-defined for all shapes, so no non-uniform kernel is
       # required.)
       if (is.null(max_geog) || !is.finite(max_geog) || max_geog <= 0) {
-            stop("`normalize = TRUE` requires a finite positive `max_geog`. ",
+            stop("`normalize = TRUE` requires a geographic kernel with a finite positive ",
+                 "`max` (e.g. `geog = kernel(max = 100)`). ",
                  "Without a geographic constraint, the D_max integral is ",
                  "undefined for some kernels and uninterpretable for others.",
                  call. = FALSE)

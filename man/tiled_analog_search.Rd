@@ -65,8 +65,9 @@ vector with one value per row of \code{pool} when \code{pool} is a point table.
 See \code{\link[=analog_search]{analog_search()}} for details.}
 
 \item{cell_area_weight}{Controls cell-area weighting. One of \code{"auto"}
-(default; on for raster pools, off for point pools), \code{TRUE}, or \code{FALSE}.
-\code{TRUE} requires a raster pool. Unlike a non-tiled query, where weights
+(default; on for raster pools, off for point pools and, as in
+\code{\link[=analog_search]{analog_search()}}, for pair queries such as \code{\link[=analog_velocity]{analog_velocity()}}), \code{TRUE},
+or \code{FALSE}. \code{TRUE} requires a raster pool. Unlike a non-tiled query, where weights
 are normalized to mean 1 over whatever pool is passed, here weights are
 normalized to mean 1 over the \emph{full pool raster} once at the outer level,
 and each tile takes the weights of its halo cells. This keeps absolute

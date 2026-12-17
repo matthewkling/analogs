@@ -5,7 +5,7 @@
 #' distances in `d`-dimensional space. Gives theoretical answers to the
 #' questions, "How big should `theta` be in order for my kernel to capture
 #' a given fraction of pool sites for the typical focal site?" and "How
-#' big should `max_env` or `max_geog` be to truncate only a given
+#' big should `max` be to truncate only a given
 #' percentage of kernel weight for the typical focal site?" Accounts for
 #' the effects of analog space multidimensionality on pairwise distance
 #' distributions, which can result in one-dimensional intuitions being
@@ -63,8 +63,8 @@
 #' @return A named list. For Gaussian and inverse-distance kernels:
 #'   element `theta`, and `max` if `loss` is specified. For uniform
 #'   kernels: element `max` (the single cutoff radius, which serves as
-#'   both bandwidth and truncation distance; supplied in the `analogs`
-#'   package as `max_env` or `max_geog`).
+#'   both bandwidth and truncation distance; pass it to [kernel()]
+#'   as `max`).
 #' @examples
 #' # Environmental kernel: niche fraction of 5% in 4 environmental variables
 #' kernel_params(fraction = 0.05, d = 4, loss = 0.01)

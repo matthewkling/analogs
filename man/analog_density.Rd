@@ -68,9 +68,9 @@ should be excluded.}
 \itemize{
 \item \code{"auto"} (default): Automatically detect from coordinate ranges.
 \item \code{"lonlat"}: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes \code{max_geog} is in km).
+assumes geographic distances are in km).
 \item \code{"projected"}: Projected XY coordinates (uses planar distance;
-assumes \code{max_geog} is in projection units).
+assumes geographic distances are in projection units).
 }}
 
 \item{stat}{Character vector of one or more density-style summary statistics.
@@ -115,7 +115,7 @@ weighting for that family. See \code{\link[=kernel]{kernel()}} for details.}
 if \code{stat} includes \code{"sum_weights"} or \code{"tabulate"} and \code{pool} is a raster.
 When active, results for these stats are divided by a global scalar so that
 they represent a fraction of a theoretically "perfect" scenario where
-the full search area within \code{max_geog} is occupied wall-to-wall by cells
+the full search area within the \code{geog} kernel's \code{max} is occupied wall-to-wall by cells
 whose environment exactly matches \code{x}. See details under \code{\link[=analog_search]{analog_search()}} for
 more info.}
 
@@ -140,9 +140,12 @@ only costs time. Ignored if \code{pool} is an \code{analog_index} (uses the inde
 resolution).}
 
 \item{cell_area_weight}{Controls cell-area weighting when \code{pool} is a raster.
-One of \code{"auto"} (default; on for raster pools, off otherwise), \code{TRUE}
-(force on; errors if \code{pool} is not a SpatRaster), or \code{FALSE} (force
-off). Cell-area weights correct aggregation statistics for non-uniform
+One of \code{"auto"} (default; on for raster pools in aggregation queries, off
+for pair queries and non-raster pools), \code{TRUE} (force on; errors if \code{pool}
+is not a SpatRaster), or \code{FALSE} (force off). In pair queries
+(\code{stat = "none"}) the weights affect no result and are only reported as an
+\code{area_weight} column, so \code{"auto"} skips computing them; pass \code{TRUE} to
+report them. Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
 \code{terra::cellSize()} and normalized to mean 1 over the full raster grid

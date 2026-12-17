@@ -496,3 +496,19 @@ test_that("value stats skip analogs with a missing response", {
             expect_false(anyNA(both$weighted_mean_b))
       }
 })
+
+
+test_that("n_threads applies to one call and leaves the global thread setting unchanged", {
+      set.seed(1)
+      pool <- data.frame(x = runif(50), y = runif(50), e = runif(50))
+
+      withr::local_envvar(RCPP_PARALLEL_NUM_THREADS = "2")
+      analog_search(pool, pool, select = "all", stat = "count",
+                    env = kernel(max = 0.2), coord_type = "projected", n_threads = 1)
+      expect_identical(Sys.getenv("RCPP_PARALLEL_NUM_THREADS"), "2")
+
+      withr::local_envvar(RCPP_PARALLEL_NUM_THREADS = NA)
+      analog_search(pool, pool, select = "all", stat = "count",
+                    env = kernel(max = 0.2), coord_type = "projected", n_threads = 1)
+      expect_identical(Sys.getenv("RCPP_PARALLEL_NUM_THREADS", unset = NA), NA_character_)
+})

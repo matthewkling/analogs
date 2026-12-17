@@ -45,7 +45,7 @@
             if(!is.numeric(max_env) ||
                min(max_env) <= 0 ||
                !length(max_env) %in% c(1, ncol(focal)-2)) {
-                  stop("max_env must be a non-negative numeric, with length 1 or",
+                  stop("The `env` kernel's `max` must be positive, with length 1 or ",
                        "length matching the number of environmental variables.")
             }
       }
@@ -53,7 +53,7 @@
             if(!is.numeric(max_geog) ||
                min(max_geog) <= 0 ||
                length(max_geog) != 1) {
-                  stop("max_geog must be a non-negative numeric value of length 1.")
+                  stop("The `geog` kernel's `max` must be a single positive number.")
             }
       }
 
@@ -66,10 +66,10 @@
                length(min_geog) != 1 ||
                !is.finite(min_geog) ||
                min_geog <= 0) {
-                  stop("min_geog must be a single positive finite numeric value.")
+                  stop("The `geog` kernel's `min` must be a single positive finite numeric value.")
             }
             if(!is.null(max_geog) && min_geog >= max_geog){
-                  stop("min_geog (", min_geog, ") must be less than max_geog (",
+                  stop("The `geog` kernel's `min` (", min_geog, ") must be less than its `max` (",
                        max_geog, "); otherwise the geographic annulus is empty.")
             }
       }

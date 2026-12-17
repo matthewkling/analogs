@@ -39,8 +39,9 @@
 #'   vector with one value per row of `pool` when `pool` is a point table.
 #'   See [analog_search()] for details.
 #' @param cell_area_weight Controls cell-area weighting. One of `"auto"`
-#'   (default; on for raster pools, off for point pools), `TRUE`, or `FALSE`.
-#'   `TRUE` requires a raster pool. Unlike a non-tiled query, where weights
+#'   (default; on for raster pools, off for point pools and, as in
+#'   [analog_search()], for pair queries such as [analog_velocity()]), `TRUE`,
+#'   or `FALSE`. `TRUE` requires a raster pool. Unlike a non-tiled query, where weights
 #'   are normalized to mean 1 over whatever pool is passed, here weights are
 #'   normalized to mean 1 over the *full pool raster* once at the outer level,
 #'   and each tile takes the weights of its halo cells. This keeps absolute
@@ -387,8 +388,12 @@ tiled_analog_search <- function(
                   # build_analog_index uses them as-is rather than
                   # recomputing per tile (which would normalize locally).
                   if (apply_caw) {
-                        fun_args$cell_area_weight <- .compute_cell_area_weights(
+                        caw <- .compute_cell_area_weights(
                               pool, cells = pool_cells, info = caw_info)$weights
+                        # Tag weights resolved from "auto", so analog_search()
+                        # drops them for pair queries as it would for "auto".
+                        if (identical(cell_area_weight, "auto")) attr(caw, "auto") <- TRUE
+                        fun_args$cell_area_weight <- caw
 
                         # Pass the global mean_cell_area through to the
                         # helper so any per-tile call with `normalize = TRUE`
@@ -681,9 +686,10 @@ check_tiling_effectiveness <- function(
       # This means each tile loads most of the reference data, defeating the memory benefit of tiling
       if (halo_area > 0.5 * ref_area) {
             warning(
-                  "The combination of tile size and max_geog is large relative to reference kernel. ",
+                  "The combination of tile size and geographic search radius (`geog` kernel `max`) ",
+                  "is large relative to the reference extent. ",
                   "Each tile will load >50% of the reference data, limiting memory benefits. ",
-                  "Consider using a smaller max_geog and/or more tiles ",
+                  "Consider a smaller geographic `max` and/or more tiles ",
                   "(or running without tiling if memory allows).",
                   immediate. = TRUE
             )

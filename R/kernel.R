@@ -38,8 +38,7 @@
 #'   upper threshold. Usually a single radius. For the environmental family,
 #'   `max` may also be a vector of per-variable absolute-difference thresholds
 #'   (length equal to the number of environmental variables); the geographic
-#'   family uses a single radius. Supplied to the search as `max_env` /
-#'   `max_geog`.
+#'   family uses a single radius.
 #' @param min Hard lower distance threshold for this family: candidates closer
 #'   than `min` (in this family's distance) are excluded, so the retained
 #'   candidates form an annulus `min <= d <= max`. A single positive scalar, or
@@ -124,16 +123,16 @@ kernel <- function(weight = NULL, theta = NULL, max = NULL, min = NULL,
       # Validate max (upper threshold). Optional. A positive numeric vector; Inf
       # is allowed and means "no bound" for that family (equivalent to omitting
       # the threshold, but accepted so callers can pass max = Inf explicitly).
-      # Length 1 is the usual case (a single distance radius). For the climate
+      # Length 1 is the usual case (a single distance radius). For the environmental
       # family, a longer vector specifies per-variable absolute-difference
-      # thresholds; the required length (1 or the number of climate variables)
+      # thresholds; the required length (1 or the number of environmental variables)
       # is checked downstream against the data. The geographic family uses a
       # single radius. We validate only shape-independent properties here.
       if (!is.null(max)) {
             if (!is.numeric(max) || length(max) < 1L ||
                 any(is.na(max)) || any(max <= 0)) {
                   stop("`max` must be a positive number (Inf allowed; or, for the ",
-                       "climate family, a vector of positive per-variable ",
+                       "environmental family, a vector of positive per-variable ",
                        "thresholds), or NULL.", call. = FALSE)
             }
       }

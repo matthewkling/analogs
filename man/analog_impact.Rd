@@ -130,7 +130,7 @@ precisions). For \code{weighted_mean},
 if \code{stat} includes \code{"sum_weights"} or \code{"tabulate"} and \code{pool} is a raster.
 When active, results for these stats are divided by a global scalar so that
 they represent a fraction of a theoretically "perfect" scenario where
-the full search area within \code{max_geog} is occupied wall-to-wall by cells
+the full search area within the \code{geog} kernel's \code{max} is occupied wall-to-wall by cells
 whose environment exactly matches \code{x}. See details under \code{\link[=analog_search]{analog_search()}} for
 more info.}
 
@@ -145,9 +145,9 @@ there are n*(n+1)/2 unique components, ordered as: variances first
 \itemize{
 \item \code{"auto"} (default): Automatically detect from coordinate ranges.
 \item \code{"lonlat"}: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes \code{max_geog} is in km).
+assumes geographic distances are in km).
 \item \code{"projected"}: Projected XY coordinates (uses planar distance;
-assumes \code{max_geog} is in projection units).
+assumes geographic distances are in projection units).
 }}
 
 \item{env_res_adj, geog_res_adj}{Control the lattice search-index resolution
@@ -171,9 +171,12 @@ only costs time. Ignored if \code{pool} is an \code{analog_index} (uses the inde
 resolution).}
 
 \item{cell_area_weight}{Controls cell-area weighting when \code{pool} is a raster.
-One of \code{"auto"} (default; on for raster pools, off otherwise), \code{TRUE}
-(force on; errors if \code{pool} is not a SpatRaster), or \code{FALSE} (force
-off). Cell-area weights correct aggregation statistics for non-uniform
+One of \code{"auto"} (default; on for raster pools in aggregation queries, off
+for pair queries and non-raster pools), \code{TRUE} (force on; errors if \code{pool}
+is not a SpatRaster), or \code{FALSE} (force off). In pair queries
+(\code{stat = "none"}) the weights affect no result and are only reported as an
+\code{area_weight} column, so \code{"auto"} skips computing them; pass \code{TRUE} to
+report them. Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
 \code{terra::cellSize()} and normalized to mean 1 over the full raster grid
@@ -241,8 +244,8 @@ similar climates that are within dispersal range?"
 The methodology:
 \enumerate{
 \item For each focal location's future climate conditions
-\item Find all current locations with similar climates (within \code{max_env})
-\item Constrain to dispersal-reachable distance (within \code{max_geog})
+\item Find all current locations with similar climates (within the \code{env} kernel's \code{max})
+\item Constrain to dispersal-reachable distance (within the \code{geog} kernel's \code{max})
 \item Weight each analog by climate similarity (via \code{kernel} function)
 \item Aggregate ecosystem characteristics across these weighted analogs
 }
@@ -285,7 +288,7 @@ value divided by the row sum (or, equivalently, divided by
 between two such weighted-vote matrices (e.g., contemporary vs.
 future analogs) gives a measure of compositional vulnerability to
 ecological transformation (cf. Hoecker et al. 2026).
-\item \code{count}: How many analogs exist within max_env and max_geog? Low counts
+\item \code{count}: How many analogs exist within the \code{env} and \code{geog} thresholds? Low counts
 indicate limited analog availability, while zero counts indicate climates
 that are novel within the geographic search radius.
 \item \code{sum_weights}: Total analog density. Low values indicate sparse

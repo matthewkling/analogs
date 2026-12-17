@@ -237,7 +237,7 @@ test_that("normalize = TRUE errors when max_geog is missing", {
                   env = kernel("gaussian", theta = 0.2),
                   normalize = TRUE
             ),
-            "max_geog"
+            "finite positive `max`"
       )
 })
 

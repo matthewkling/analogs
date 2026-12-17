@@ -54,7 +54,7 @@ index or \code{downsample = 1}.}
 One of:
 \itemize{
 \item \code{"all"} (default): Select all analogs that satisfy the
-\code{max_env} and \code{max_geog} constraints.
+\code{env} and \code{geog} thresholds.
 \item \code{"knn_env"}: For each focal, select up to \code{k} analogs
 with smallest environmental distance, subject to filters.
 \item \code{"knn_geog"}: For each focal, select up to \code{k} analogs
@@ -200,9 +200,9 @@ precisions). For \code{weighted_mean},
 \itemize{
 \item \code{"auto"} (default): Automatically detect from coordinate ranges.
 \item \code{"lonlat"}: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes \code{max_geog} is in km).
+assumes geographic distances are in km).
 \item \code{"projected"}: Projected XY coordinates (uses planar distance;
-assumes \code{max_geog} is in projection units).
+assumes geographic distances are in projection units).
 }}
 
 \item{env_res_adj, geog_res_adj}{Control the lattice search-index resolution

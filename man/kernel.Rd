@@ -31,8 +31,7 @@ help choosing a value calibrated to a target coverage fraction.}
 upper threshold. Usually a single radius. For the environmental family,
 \code{max} may also be a vector of per-variable absolute-difference thresholds
 (length equal to the number of environmental variables); the geographic
-family uses a single radius. Supplied to the search as \code{max_env} /
-\code{max_geog}.}
+family uses a single radius.}
 
 \item{min}{Hard lower distance threshold for this family: candidates closer
 than \code{min} (in this family's distance) are excluded, so the retained

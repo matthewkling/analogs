@@ -58,9 +58,12 @@
 #'   should be excluded.
 #'
 #' @param cell_area_weight Controls cell-area weighting when `pool` is a raster.
-#'   One of `"auto"` (default; on for raster pools, off otherwise), `TRUE`
-#'   (force on; errors if `pool` is not a SpatRaster), or `FALSE` (force
-#'   off). Cell-area weights correct aggregation statistics for non-uniform
+#'   One of `"auto"` (default; on for raster pools in aggregation queries, off
+#'   for pair queries and non-raster pools), `TRUE` (force on; errors if `pool`
+#'   is not a SpatRaster), or `FALSE` (force off). In pair queries
+#'   (`stat = "none"`) the weights affect no result and are only reported as an
+#'   `area_weight` column, so `"auto"` skips computing them; pass `TRUE` to
+#'   report them. Cell-area weights correct aggregation statistics for non-uniform
 #'   cell areas (e.g. lonlat grids near the poles, or projected grids on
 #'   non-equal-area projections); they are computed via
 #'   `terra::cellSize()` and normalized to mean 1 over the full raster grid
@@ -105,7 +108,7 @@
 #'   One of:
 #'
 #'   - `"all"` (default): Select all analogs that satisfy the
-#'     `max_env` and `max_geog` constraints.
+#'     `env` and `geog` thresholds.
 #'   - `"knn_env"`: For each focal, select up to `k` analogs
 #'     with smallest environmental distance, subject to filters.
 #'   - `"knn_geog"`: For each focal, select up to `k` analogs
@@ -194,7 +197,7 @@
 #'   if `stat` includes `"sum_weights"` or `"tabulate"` and `pool` is a raster.
 #'   When active, results for these stats are divided by a global scalar so that
 #'   they represent a fraction of a theoretically "perfect" scenario where
-#'   the full search area within `max_geog` is occupied wall-to-wall by cells
+#'   the full search area within the `geog` kernel's `max` is occupied wall-to-wall by cells
 #'   whose environment exactly matches `x`. See details under [analog_search()] for
 #'   more info.
 #'
@@ -209,9 +212,9 @@
 #'
 #'   - `"auto"` (default): Automatically detect from coordinate ranges.
 #'   - `"lonlat"`: Unprojected lon/lat coordinates (uses great-circle distance;
-#'     assumes `max_geog` is in km).
+#'     assumes geographic distances are in km).
 #'   - `"projected"`: Projected XY coordinates (uses planar distance;
-#'     assumes `max_geog` is in projection units).
+#'     assumes geographic distances are in projection units).
 #'
 #' @param downsample Optional downsampling rate (0-1) for the reference pool,
 #'   indicating the proportion of points to retain. Values < 1 reduce memory
@@ -376,25 +379,25 @@
 #'
 #' Normalization divides `D` (the density result from `sum_weights` or `tabulate`)
 #' by the  global scalar `D_max`. `D_max` (which is also attached to the result as
-#' an attribute) is the highest `D` you could theoretically expect given `max_geog`,
-#' `kernel`, and `theta`, i.e. the density value you'd get if the entire the geographic
+#' an attribute) is the highest `D` you could theoretically expect given the
+#' geographic kernel's `weight`, `theta`, and `max`, i.e. the density value you'd get if the entire geographic
 #' search radius were filled with grid cells whose environment exactly matches `x`.
 #' It is calculated as the analytic integral
-#' `(1 / mean_cell_area) * integral_0^max_geog K(0, r) * 2*pi*r dr`,
+#' `(1 / mean_cell_area) * integral_0^max K(0, r) * 2*pi*r dr`,
 #' which is the kernel-weighted count an idealized focal would accumulate
 #' from a continuous uniform pool of perfect environmental matches out to
-#' `max_geog`. The resulting columns are unitless availability fractions
+#' the geographic `max`. The resulting columns are unitless availability fractions
 #' on roughly `[0, 1]`.
 #'
 #' Because `D_max` is a continuous-kernel idealization while `D` is a discrete sum over a finite grid, normalized
 #' values can occasionally exceed 1 by small amounts (typically a few percent). This
-#' is a grid discretization artifact, not an error, and at certain `(cell_size, max_geog)`
+#' is a grid discretization artifact, not an error, and at certain `(cell_size, max)`
 #' ratios this is more pronounced. Using a higher-resolution pool grid or choosing
-#' a `max_geog` that isn't an integer multiple of the cell size both reduce the effect.
+#' a geographic `max` that isn't an integer multiple of the cell size both reduce the effect.
 #'
 #' `normalize = "auto"` activates normalization if every precondition
 #' is met: raster-derived index with cell-area weighting, a kernel set
-#' (any of the supported types), and a finite positive `max_geog`.
+#' (any of the supported types), and a geographic kernel with a finite positive `max`.
 #' Explicit `TRUE` errors on any missing precondition. `normalize` is silently
 #' ignored when no normalizable stat is requested. For non-raster pools, `"auto"` falls
 #' back to raw kernel-weighted sums. Pass `normalize = TRUE` to require normalization or
@@ -566,6 +569,18 @@ analog_search <- function(
 
       } else {
             # Pool is raw data - need to build index.
+
+            # Cell-area weights only enter aggregation statistics; in a pair
+            # query they are merely reported. "auto" therefore resolves to off
+            # for pair queries, sparing the per-cell area computation (costly
+            # on projected grids, where it covers every cell of the grid).
+            # tiled_analog_search() resolves "auto" to a numeric vector tagged
+            # with attr "auto", so tiled and non-tiled queries agree.
+            caw_auto <- identical(cell_area_weight, "auto") ||
+                  (caw_is_vec && isTRUE(attr(cell_area_weight, "auto")))
+            if (caw_auto && (is.null(stat) || identical(stat, "none"))) {
+                  cell_area_weight <- FALSE
+            }
 
             # Auto-deactivation: a family that this query neither filters (finite
             # max_*) nor sorts on (knn mode) prunes nothing, so we deactivate its

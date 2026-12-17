@@ -237,13 +237,19 @@ query_analog_index <- function(x,
             integer(0)
       }
 
-      # If n_threads explicitly provided, set RcppParallel threads
+      # If n_threads explicitly provided, set RcppParallel threads for this
+      # call only. Set the env var RcppParallel reads directly, rather than via
+      # setThreadOptions(), which would also clear any user-set stack size.
       if (!is.null(n_threads)) {
             if (!is.numeric(n_threads) || n_threads < 1) {
                   stop("`n_threads` must be a positive integer",
                        call. = FALSE)
             }
-            RcppParallel::setThreadOptions(numThreads = as.integer(n_threads)[1L])
+            old_threads <- Sys.getenv("RCPP_PARALLEL_NUM_THREADS", unset = NA)
+            on.exit(if (is.na(old_threads)) Sys.unsetenv("RCPP_PARALLEL_NUM_THREADS")
+                    else Sys.setenv(RCPP_PARALLEL_NUM_THREADS = old_threads),
+                    add = TRUE)
+            Sys.setenv(RCPP_PARALLEL_NUM_THREADS = as.integer(n_threads)[1L])
       }
 
       # Pool-weight streams. Cell-area weights live on the index (build-time

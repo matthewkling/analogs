@@ -1,5 +1,13 @@
 # analogs (development version)
 
+* `cell_area_weight = "auto"` now resolves to off for pair queries
+  (`stat = "none"`, e.g. `analog_velocity()` and `analog_similarity()`) on a
+  raw raster pool. Cell-area weights never affect pair results, and computing
+  them took more than half the run time of small velocity queries on projected
+  grids. Pairs no longer include an `area_weight` column by default; pass
+  `cell_area_weight = TRUE` to report it. `tiled_analog_search()` follows the
+  same rule. Pre-built indexes and aggregation queries are unchanged.
+
 * Raster pools are now read block by block, keeping only non-NA cells, and
   cell-area weights are computed only for those cells. Peak memory for
   `build_analog_index()` and raster-pool queries now scales with the usable

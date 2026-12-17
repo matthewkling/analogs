@@ -151,6 +151,31 @@ test_that("tiled_analog_search produces identical results to non-tiled (projecte
 })
 
 
+test_that("tiled and non-tiled pair queries agree with cell_area_weight = TRUE", {
+      focal <- terra::rast(ncol = 20, nrow = 20, xmin = -120, xmax = -100, ymin = 30, ymax = 50)
+      terra::crs(focal) <- "EPSG:4326"
+      names(focal) <- "temp"
+      terra::values(focal) <- rnorm(400, mean = 10, sd = 2)
+
+      ref <- terra::rast(ncol = 40, nrow = 40, xmin = -125, xmax = -95, ymin = 25, ymax = 55)
+      terra::crs(ref) <- "EPSG:4326"
+      names(ref) <- "temp"
+      terra::values(ref) <- rnorm(1600, mean = 10, sd = 2)
+
+      result_full <- analog_velocity(focal, ref, env = kernel(max = 2), geog = kernel(max = 200),
+                                     k = 1, cell_area_weight = TRUE, progress = FALSE)
+      result_tiled <- tiled_analog_search(focal, ref, n_tiles = 4, fun = analog_velocity,
+                                          env = kernel(max = 2), geog = kernel(max = 200), k = 1,
+                                          cell_area_weight = TRUE, progress = FALSE)
+      result_full <- terra::subset(result_full, setdiff(names(result_full), "analog_index"))
+
+      expect_true("area_weight" %in% names(result_tiled))
+      expect_equal(names(result_tiled), names(result_full))
+      diff <- terra::values(result_full$area_weight) - terra::values(result_tiled$area_weight)
+      expect_true(max(abs(diff), na.rm = TRUE) < 1e-9)
+})
+
+
 test_that("tiled_analog_search produces identical results to non-tiled (lonlat)", {
       # Create lonlat test data
       focal <- terra::rast(ncol = 20, nrow = 20, xmin = -120, xmax = -100, ymin = 30, ymax = 50)
@@ -290,7 +315,7 @@ test_that("tiled_analog_search warns for ineffective tiling", {
       expect_warning(
             tiled_analog_search(focal, ref, n_tiles = 4, fun = analog_velocity,
                                 env = kernel(max = 2), geog = kernel(max = 10), k = 1, progress = FALSE),
-            "max_geog is large relative to reference kernel"
+            "is large relative to the reference extent"
       )
 })
 

@@ -12,9 +12,9 @@
 #'   \itemize{
 #'     \item \code{"auto"} (default): Automatically detect from coordinate ranges.
 #'     \item \code{"lonlat"}: Unprojected lon/lat coordinates (uses great-circle distance;
-#'       assumes \code{max_geog} is in km).
+#'       assumes geographic distances are in km).
 #'     \item \code{"projected"}: Projected XY coordinates (uses planar distance;
-#'       assumes \code{max_geog} is in projection units).
+#'       assumes geographic distances are in projection units).
 #'   }
 #'
 #' @param env_res_adj,geog_res_adj Non-negative scalars adjusting the lattice

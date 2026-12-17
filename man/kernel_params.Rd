@@ -45,8 +45,8 @@ for geographic space).}
 A named list. For Gaussian and inverse-distance kernels:
 element \code{theta}, and \code{max} if \code{loss} is specified. For uniform
 kernels: element \code{max} (the single cutoff radius, which serves as
-both bandwidth and truncation distance; supplied in the \code{analogs}
-package as \code{max_env} or \code{max_geog}).
+both bandwidth and truncation distance; pass it to \code{\link[=kernel]{kernel()}}
+as \code{max}).
 }
 \description{
 Returns recommended values for the bandwidth (\code{theta}) and hard
@@ -54,7 +54,7 @@ truncation distance (\code{max}) of a kernel operating on Euclidean
 distances in \code{d}-dimensional space. Gives theoretical answers to the
 questions, "How big should \code{theta} be in order for my kernel to capture
 a given fraction of pool sites for the typical focal site?" and "How
-big should \code{max_env} or \code{max_geog} be to truncate only a given
+big should \code{max} be to truncate only a given
 percentage of kernel weight for the typical focal site?" Accounts for
 the effects of analog space multidimensionality on pairwise distance
 distributions, which can result in one-dimensional intuitions being

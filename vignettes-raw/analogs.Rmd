@@ -71,7 +71,7 @@ Most of this document focuses on different types of analog queries. But regardle
 
 ## Analog kernels
 
-Your specify an analog definition using the `kernel()` helper function, which returns an `<analog_kernel>` object that can be passed to the `env` and `geog` arguments of various analog functions. Analog kernels operate on pairwise environmental and geographic distances between `x` and `pool`, which get used in two ways. Distances are used as hard thresholds to select a set of analogs, and they're often also used as weights to place higher value on nearby/similar analogs that may be more ecologically or statistically relevant. Distance units and measures for geographic and environmental distances are thus centrally important, and are discussed below. 
+You specify an analog definition using the `kernel()` helper function, which returns an `<analog_kernel>` object that can be passed to the `env` and `geog` arguments of various analog functions. Analog kernels operate on pairwise environmental and geographic distances between `x` and `pool`, which get used in two ways. Distances are used as hard thresholds to select a set of analogs, and they're often also used as weights to place higher value on nearby/similar analogs that may be more ecologically or statistically relevant. Distance units and measures for geographic and environmental distances are thus centrally important, and are discussed below. 
 
 If you define both environmental and geographic kernels, they get intersected to define analogs.
 
@@ -87,7 +87,7 @@ When using a kernel that weights environmental and/or geographic distances, the 
 
 The helper function `kernel_params()` is useful for determining what values to choose for `theta` and `max`. It gives theoretical answers to the questions, "How big should `theta` be in order for my kernel to capture a given fraction of pool sites for the typical focal site?" and "How big should `max` be so that it truncates only a given percentage of kernel weight for the typical focal site?" These questions are subject to the curse of dimensionality and depend on the number of environmental variables, so intuition does not always hold. `kernel_params()` gives theoretical answers, assuming that `pool` follows a multivariate normal distribution (as approximately achieved by `mahalanobis_transform()`) or a uniform distribution, and that the focal site is randomly sampled from `pool`.
 
-For example, if you had `d = 4` environmental variables and wanted to size your Gaussian environmental kernel so that it captures 10% of the `pool` for the average site during the baseline era (and assuming you had run `mahanobis_transform()` so that your data were approximately multivariate normal), here's how you get kernel parameter recommendations:
+For example, if you had `d = 4` environmental variables and wanted to size your Gaussian environmental kernel so that it captures 10% of the `pool` for the average site during the baseline era (and assuming you had run `mahalanobis_transform()` so that your data were approximately multivariate normal), here's how you get kernel parameter recommendations:
 
 ```{r kernel_params}
 kernel_params(fraction = 0.10, d = 4, loss = 0.01, 
@@ -123,7 +123,7 @@ For site-specific covariance (e.g., based on local year-to-year climate variabil
 
 Beyond the kernel weights described above, the framework supports two other ways to weight pool sites in summary statistics. Both get multiplied through any kernel weighting and influence which analogs receive more weight in the aggregation, but do not affect which analogs are selected.
 
-- **Cell-area weights** correct for the fact that raster grid cells often have non-uniform area. Without correction, naive summaries over multiple analog grid cells are biased toward regions of small cells (e.g. high latitudes on a lon-lat grid, or distorted regions of a non-equal-area projection). When `pool` is a raster, analog functions compute and apply cell-area weights by default. You can override this with `cell_area_weight = FALSE` to disable it.
+- **Cell-area weights** correct for the fact that raster grid cells often have non-uniform area. Without correction, naive summaries over multiple analog grid cells are biased toward regions of small cells (e.g. high latitudes on a lon-lat grid, or distorted regions of a non-equal-area projection). When `pool` is a raster, functions that aggregate analogs compute and apply cell-area weights by default; functions that return analog pairs (e.g. `analog_velocity()`) skip them unless you set `cell_area_weight = TRUE`. You can disable them with `cell_area_weight = FALSE`.
 - **User weights** let you express ecological or methodological variation across pool sites — for example, sampling effort, ecological intactness, occurrence probabilities for a focal species, or any other per-site weight that should influence aggregation. Pass them via the `weight` argument as a numeric vector, single-column matrix or data frame, or single-layer SpatRaster matching `pool`. Values must be non-negative; `NA` is allowed and is treated as zero (the site contributes nothing). User weights are reported alongside the analog index in pair-mode output, making it easy to filter or post-process based on the weight of each match.
 - Also note that a fourth source of weighting, **sample weights**, arises only when you set `downsample < 1` to accelerate queries on a large pool (as discussed below). The package rescales the surviving points' weights to keep aggregations unbiased, and these weights get multiplied with the other three. You generally do not need to think about them; they are surfaced as a `sample_weight` column in pair-mode output for the rare case where you want to inspect them.
 
@@ -205,7 +205,7 @@ plot(avail, main = "Analog availability (count)")
 
 ## Analog density
 
-Similar to availability, but weighted by environmental kernel-based similarity and/or geographic proximity rather than simply counted. This captures both the quantity and quality (proximity/suitability) of analog matches. By default, raw density is normalized by dividing it by its theoretical maximum value (calculated from `kernel`, `max_geog`, and `theta`) to make it interpretable.
+Similar to availability, but weighted by environmental kernel-based similarity and/or geographic proximity rather than simply counted. This captures both the quantity and quality (proximity/suitability) of analog matches. By default, raw density is normalized by dividing it by its theoretical maximum value (calculated from the geographic kernel) to make it interpretable.
 
 ```{r density}
 intens <- analog_density(
@@ -384,7 +384,7 @@ The CV routine supports leave-one-out (LOO), buffered LOO, and k-fold cross-vali
 
 Importantly, cross-validation is *internal to `pool`*---it does not take an `x` argument and can't quantify how well the model predicts values in an independent dataset of focal sites. Thus it should not be assumed that CV performance metrics necessarily represent model transferability to data from different regimes (such as an `x` dataset representing future climates).
 
-As an example, let's run LOO cross-validation for an analog impact model, plot a map of the residuals, and quantify the model's performance. If we wanted to tune a model parameter (`labmda` `max_geog`, `theta`, etc.), we could call `cv_performance(analog_cv(...))` repeatedly with different parameter values to identify the best-performing settings. For large sweeps, the FFT method described under [Computational performance](#computational-performance) can make each run much faster.
+As an example, let's run LOO cross-validation for an analog impact model, plot a map of the residuals, and quantify the model's performance. If we wanted to tune a model parameter (`lambda`, a kernel's `theta` or `max`, etc.), we could call `cv_performance(analog_cv(...))` repeatedly with different parameter values to identify the best-performing settings. For large sweeps, the FFT method described under [Computational performance](#computational-performance) can make each run much faster.
 
 ```{r cv}
 # Run cross-validation and plot residuals

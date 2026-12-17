@@ -122,7 +122,7 @@ weighting for that family. See \code{\link[=kernel]{kernel()}} for details.}
 One of:
 \itemize{
 \item \code{"all"} (default): Select all analogs that satisfy the
-\code{max_env} and \code{max_geog} constraints.
+\code{env} and \code{geog} thresholds.
 \item \code{"knn_env"}: For each focal, select up to \code{k} analogs
 with smallest environmental distance, subject to filters.
 \item \code{"knn_geog"}: For each focal, select up to \code{k} analogs
@@ -214,7 +214,7 @@ precisions). For \code{weighted_mean},
 if \code{stat} includes \code{"sum_weights"} or \code{"tabulate"} and \code{pool} is a raster.
 When active, results for these stats are divided by a global scalar so that
 they represent a fraction of a theoretically "perfect" scenario where
-the full search area within \code{max_geog} is occupied wall-to-wall by cells
+the full search area within the \code{geog} kernel's \code{max} is occupied wall-to-wall by cells
 whose environment exactly matches \code{x}. See details under \code{\link[=analog_search]{analog_search()}} for
 more info.}
 
@@ -229,9 +229,9 @@ This requires \code{x} and \code{pool} to be the same R object (checked via
 \itemize{
 \item \code{"auto"} (default): Automatically detect from coordinate ranges.
 \item \code{"lonlat"}: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes \code{max_geog} is in km).
+assumes geographic distances are in km).
 \item \code{"projected"}: Projected XY coordinates (uses planar distance;
-assumes \code{max_geog} is in projection units).
+assumes geographic distances are in projection units).
 }}
 
 \item{downsample}{Optional downsampling rate (0-1) for the reference pool,
@@ -266,9 +266,12 @@ only costs time. Ignored if \code{pool} is an \code{analog_index} (uses the inde
 resolution).}
 
 \item{cell_area_weight}{Controls cell-area weighting when \code{pool} is a raster.
-One of \code{"auto"} (default; on for raster pools, off otherwise), \code{TRUE}
-(force on; errors if \code{pool} is not a SpatRaster), or \code{FALSE} (force
-off). Cell-area weights correct aggregation statistics for non-uniform
+One of \code{"auto"} (default; on for raster pools in aggregation queries, off
+for pair queries and non-raster pools), \code{TRUE} (force on; errors if \code{pool}
+is not a SpatRaster), or \code{FALSE} (force off). In pair queries
+(\code{stat = "none"}) the weights affect no result and are only reported as an
+\code{area_weight} column, so \code{"auto"} skips computing them; pass \code{TRUE} to
+report them. Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
 \code{terra::cellSize()} and normalized to mean 1 over the full raster grid
@@ -426,25 +429,25 @@ from its analog neighborhood.
 
 Normalization divides \code{D} (the density result from \code{sum_weights} or \code{tabulate})
 by the  global scalar \code{D_max}. \code{D_max} (which is also attached to the result as
-an attribute) is the highest \code{D} you could theoretically expect given \code{max_geog},
-\code{kernel}, and \code{theta}, i.e. the density value you'd get if the entire the geographic
+an attribute) is the highest \code{D} you could theoretically expect given the
+geographic kernel's \code{weight}, \code{theta}, and \code{max}, i.e. the density value you'd get if the entire geographic
 search radius were filled with grid cells whose environment exactly matches \code{x}.
 It is calculated as the analytic integral
-\verb{(1 / mean_cell_area) * integral_0^max_geog K(0, r) * 2*pi*r dr},
+\verb{(1 / mean_cell_area) * integral_0^max K(0, r) * 2*pi*r dr},
 which is the kernel-weighted count an idealized focal would accumulate
 from a continuous uniform pool of perfect environmental matches out to
-\code{max_geog}. The resulting columns are unitless availability fractions
+the geographic \code{max}. The resulting columns are unitless availability fractions
 on roughly \verb{[0, 1]}.
 
 Because \code{D_max} is a continuous-kernel idealization while \code{D} is a discrete sum over a finite grid, normalized
 values can occasionally exceed 1 by small amounts (typically a few percent). This
-is a grid discretization artifact, not an error, and at certain \verb{(cell_size, max_geog)}
+is a grid discretization artifact, not an error, and at certain \verb{(cell_size, max)}
 ratios this is more pronounced. Using a higher-resolution pool grid or choosing
-a \code{max_geog} that isn't an integer multiple of the cell size both reduce the effect.
+a geographic \code{max} that isn't an integer multiple of the cell size both reduce the effect.
 
 \code{normalize = "auto"} activates normalization if every precondition
 is met: raster-derived index with cell-area weighting, a kernel set
-(any of the supported types), and a finite positive \code{max_geog}.
+(any of the supported types), and a geographic kernel with a finite positive \code{max}.
 Explicit \code{TRUE} errors on any missing precondition. \code{normalize} is silently
 ignored when no normalizable stat is requested. For non-raster pools, \code{"auto"} falls
 back to raw kernel-weighted sums. Pass \code{normalize = TRUE} to require normalization or

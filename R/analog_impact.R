@@ -54,8 +54,8 @@
 #' The methodology:
 #' \enumerate{
 #'   \item For each focal location's future climate conditions
-#'   \item Find all current locations with similar climates (within `max_env`)
-#'   \item Constrain to dispersal-reachable distance (within `max_geog`)
+#'   \item Find all current locations with similar climates (within the `env` kernel's `max`)
+#'   \item Constrain to dispersal-reachable distance (within the `geog` kernel's `max`)
 #'   \item Weight each analog by climate similarity (via `kernel` function)
 #'   \item Aggregate ecosystem characteristics across these weighted analogs
 #' }
@@ -96,7 +96,7 @@
 #'     between two such weighted-vote matrices (e.g., contemporary vs.
 #'     future analogs) gives a measure of compositional vulnerability to
 #'     ecological transformation (cf. Hoecker et al. 2026).
-#'   \item `count`: How many analogs exist within max_env and max_geog? Low counts
+#'   \item `count`: How many analogs exist within the `env` and `geog` thresholds? Low counts
 #'     indicate limited analog availability, while zero counts indicate climates
 #'     that are novel within the geographic search radius.
 #'   \item `sum_weights`: Total analog density. Low values indicate sparse

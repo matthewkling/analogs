@@ -368,11 +368,41 @@ test_that("pair mode emits area_weight column when cell-area weights are active"
       out <- analog_search(focal, pool,
                            select = "knn_geog", k = 1, stat = "none",
                            env = kernel(max = 5),
+                           cell_area_weight = TRUE,
                            coord_type = "lonlat")
       expect_true("area_weight" %in% names(out))
       # Mean-1 normalized → area weights present and finite
       expect_true(all(is.finite(out$area_weight)))
       expect_true(any(out$area_weight != 1))
+})
+
+
+test_that('cell_area_weight = "auto" is off for pair queries on a raster pool', {
+      skip_if_not_installed("terra")
+
+      pool <- .lonlat_pool_raster()
+      focal <- data.frame(x = c(0, 0), y = c(40, 70), env1 = c(0, 0))
+      args <- list(focal, pool, select = "knn_geog", k = 1,
+                   env = kernel(max = 5), coord_type = "lonlat")
+
+      auto <- do.call(analog_search, c(args, list(stat = "none")))
+      expect_false("area_weight" %in% names(auto))
+      expect_false(attr(auto, "cell_area_weight"))
+
+      # stat = NULL is a pair query too
+      auto_null <- do.call(analog_search, args)
+      expect_false("area_weight" %in% names(auto_null))
+
+      # Pairs are otherwise identical to a query with weights forced on
+      on <- do.call(analog_search, c(args, list(stat = "none", cell_area_weight = TRUE)))
+      expect_equal(auto$analog_index, on$analog_index)
+      expect_equal(auto$geog_dist, on$geog_dist)
+
+      # Aggregation queries still get them by default
+      agg <- analog_search(focal, pool, stat = "count",
+                           env = kernel(max = 5), geog = kernel(max = 2000),
+                           coord_type = "lonlat")
+      expect_true(attr(agg, "cell_area_weight"))
 })
 
 
