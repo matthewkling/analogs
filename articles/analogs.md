@@ -99,7 +99,7 @@ location in `x`.
 
 ### Analog kernels
 
-Your specify an analog definition using the
+You specify an analog definition using the
 [`kernel()`](https://matthewkling.github.io/analogs/reference/kernel.md)
 helper function, which returns an `<analog_kernel>` object that can be
 passed to the `env` and `geog` arguments of various analog functions.
@@ -160,9 +160,10 @@ from `pool`.
 For example, if you had `d = 4` environmental variables and wanted to
 size your Gaussian environmental kernel so that it captures 10% of the
 `pool` for the average site during the baseline era (and assuming you
-had run `mahanobis_transform()` so that your data were approximately
-multivariate normal), here’s how you get kernel parameter
-recommendations:
+had run
+[`mahalanobis_transform()`](https://matthewkling.github.io/analogs/reference/mahalanobis_transform.md)
+so that your data were approximately multivariate normal), here’s how
+you get kernel parameter recommendations:
 
 ``` r
 
@@ -222,9 +223,12 @@ are selected.
   often have non-uniform area. Without correction, naive summaries over
   multiple analog grid cells are biased toward regions of small cells
   (e.g. high latitudes on a lon-lat grid, or distorted regions of a
-  non-equal-area projection). When `pool` is a raster, analog functions
-  compute and apply cell-area weights by default. You can override this
-  with `cell_area_weight = FALSE` to disable it.
+  non-equal-area projection). When `pool` is a raster, functions that
+  aggregate analogs compute and apply cell-area weights by default;
+  functions that return analog pairs
+  (e.g. [`analog_velocity()`](https://matthewkling.github.io/analogs/reference/analog_velocity.md))
+  skip them unless you set `cell_area_weight = TRUE`. You can disable
+  them with `cell_area_weight = FALSE`.
 - **User weights** let you express ecological or methodological
   variation across pool sites — for example, sampling effort, ecological
   intactness, occurrence probabilities for a focal species, or any other
@@ -363,8 +367,8 @@ Similar to availability, but weighted by environmental kernel-based
 similarity and/or geographic proximity rather than simply counted. This
 captures both the quantity and quality (proximity/suitability) of analog
 matches. By default, raw density is normalized by dividing it by its
-theoretical maximum value (calculated from `kernel`, `max_geog`, and
-`theta`) to make it interpretable.
+theoretical maximum value (calculated from the geographic kernel) to
+make it interpretable.
 
 ``` r
 
@@ -670,8 +674,8 @@ future climates).
 
 As an example, let’s run LOO cross-validation for an analog impact
 model, plot a map of the residuals, and quantify the model’s
-performance. If we wanted to tune a model parameter (`labmda`
-`max_geog`, `theta`, etc.), we could call
+performance. If we wanted to tune a model parameter (`lambda`, a
+kernel’s `theta` or `max`, etc.), we could call
 `cv_performance(analog_cv(...))` repeatedly with different parameter
 values to identify the best-performing settings. For large sweeps, the
 FFT method described under [Computational

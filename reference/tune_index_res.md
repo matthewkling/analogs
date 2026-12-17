@@ -72,8 +72,8 @@ tune_index_res(
 
   Character string specifying the analog selection strategy. One of:
 
-  - `"all"` (default): Select all analogs that satisfy the `max_env` and
-    `max_geog` constraints.
+  - `"all"` (default): Select all analogs that satisfy the `env` and
+    `geog` thresholds.
 
   - `"knn_env"`: For each focal, select up to `k` analogs with smallest
     environmental distance, subject to filters.
@@ -264,10 +264,10 @@ tune_index_res(
   - `"auto"` (default): Automatically detect from coordinate ranges.
 
   - `"lonlat"`: Unprojected lon/lat coordinates (uses great-circle
-    distance; assumes `max_geog` is in km).
+    distance; assumes geographic distances are in km).
 
   - `"projected"`: Projected XY coordinates (uses planar distance;
-    assumes `max_geog` is in projection units).
+    assumes geographic distances are in projection units).
 
 - env_res_adj, geog_res_adj:
 

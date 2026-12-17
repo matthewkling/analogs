@@ -171,8 +171,9 @@ analog_impact(
   includes `"sum_weights"` or `"tabulate"` and `pool` is a raster. When
   active, results for these stats are divided by a global scalar so that
   they represent a fraction of a theoretically "perfect" scenario where
-  the full search area within `max_geog` is occupied wall-to-wall by
-  cells whose environment exactly matches `x`. See details under
+  the full search area within the `geog` kernel's `max` is occupied
+  wall-to-wall by cells whose environment exactly matches `x`. See
+  details under
   [`analog_search()`](https://matthewkling.github.io/analogs/reference/analog_search.md)
   for more info.
 
@@ -192,10 +193,10 @@ analog_impact(
   - `"auto"` (default): Automatically detect from coordinate ranges.
 
   - `"lonlat"`: Unprojected lon/lat coordinates (uses great-circle
-    distance; assumes `max_geog` is in km).
+    distance; assumes geographic distances are in km).
 
   - `"projected"`: Projected XY coordinates (uses planar distance;
-    assumes `max_geog` is in projection units).
+    assumes geographic distances are in projection units).
 
 - env_res_adj, geog_res_adj:
 
@@ -222,11 +223,15 @@ analog_impact(
 - cell_area_weight:
 
   Controls cell-area weighting when `pool` is a raster. One of `"auto"`
-  (default; on for raster pools, off otherwise), `TRUE` (force on;
-  errors if `pool` is not a SpatRaster), or `FALSE` (force off).
-  Cell-area weights correct aggregation statistics for non-uniform cell
-  areas (e.g. lonlat grids near the poles, or projected grids on
-  non-equal-area projections); they are computed via
+  (default; on for raster pools in aggregation queries, off for pair
+  queries and non-raster pools), `TRUE` (force on; errors if `pool` is
+  not a SpatRaster), or `FALSE` (force off). In pair queries
+  (`stat = "none"`) the weights affect no result and are only reported
+  as an `area_weight` column, so `"auto"` skips computing them; pass
+  `TRUE` to report them. Cell-area weights correct aggregation
+  statistics for non-uniform cell areas (e.g. lonlat grids near the
+  poles, or projected grids on non-equal-area projections); they are
+  computed via
   [`terra::cellSize()`](https://rspatial.github.io/terra/reference/cellSize.html)
   and normalized to mean 1 over the full raster grid (NA cells
   included). When `pool` is a pre-built `analog_index`, this argument
@@ -304,9 +309,11 @@ The methodology:
 
 1.  For each focal location's future climate conditions
 
-2.  Find all current locations with similar climates (within `max_env`)
+2.  Find all current locations with similar climates (within the `env`
+    kernel's `max`)
 
-3.  Constrain to dispersal-reachable distance (within `max_geog`)
+3.  Constrain to dispersal-reachable distance (within the `geog`
+    kernel's `max`)
 
 4.  Weight each analog by climate similarity (via `kernel` function)
 
@@ -352,9 +359,10 @@ lets the kernel function (via `theta`) naturally control influence.
   compositional vulnerability to ecological transformation (cf. Hoecker
   et al. 2026).
 
-- `count`: How many analogs exist within max_env and max_geog? Low
-  counts indicate limited analog availability, while zero counts
-  indicate climates that are novel within the geographic search radius.
+- `count`: How many analogs exist within the `env` and `geog`
+  thresholds? Low counts indicate limited analog availability, while
+  zero counts indicate climates that are novel within the geographic
+  search radius.
 
 - `sum_weights`: Total analog density. Low values indicate sparse or
   distant climate matches. This metric captures both the number and

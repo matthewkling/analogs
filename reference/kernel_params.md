@@ -5,11 +5,11 @@ truncation distance (`max`) of a kernel operating on Euclidean distances
 in `d`-dimensional space. Gives theoretical answers to the questions,
 "How big should `theta` be in order for my kernel to capture a given
 fraction of pool sites for the typical focal site?" and "How big should
-`max_env` or `max_geog` be to truncate only a given percentage of kernel
-weight for the typical focal site?" Accounts for the effects of analog
-space multidimensionality on pairwise distance distributions, which can
-result in one-dimensional intuitions being incorrect. Supports the
-kernel types and data distributions used by the `analogs` package.
+`max` be to truncate only a given percentage of kernel weight for the
+typical focal site?" Accounts for the effects of analog space
+multidimensionality on pairwise distance distributions, which can result
+in one-dimensional intuitions being incorrect. Supports the kernel types
+and data distributions used by the `analogs` package.
 
 ## Usage
 
@@ -68,8 +68,9 @@ kernel_params(
 A named list. For Gaussian and inverse-distance kernels: element
 `theta`, and `max` if `loss` is specified. For uniform kernels: element
 `max` (the single cutoff radius, which serves as both bandwidth and
-truncation distance; supplied in the `analogs` package as `max_env` or
-`max_geog`).
+truncation distance; pass it to
+[`kernel()`](https://matthewkling.github.io/analogs/reference/kernel.md)
+as `max`).
 
 ## Details
 

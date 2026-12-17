@@ -132,8 +132,9 @@ See <code><a href="analog_search.html">analog_search()</a></code> for details.</
 
 <dt id="arg-cell-area-weight">cell_area_weight<a class="anchor" aria-label="anchor" href="#arg-cell-area-weight"></a></dt>
 <dd><p>Controls cell-area weighting. One of <code>"auto"</code>
-(default; on for raster pools, off for point pools), <code>TRUE</code>, or <code>FALSE</code>.
-<code>TRUE</code> requires a raster pool. Unlike a non-tiled query, where weights
+(default; on for raster pools, off for point pools and, as in
+<code><a href="analog_search.html">analog_search()</a></code>, for pair queries such as <code><a href="analog_velocity.html">analog_velocity()</a></code>), <code>TRUE</code>,
+or <code>FALSE</code>. <code>TRUE</code> requires a raster pool. Unlike a non-tiled query, where weights
 are normalized to mean 1 over whatever pool is passed, here weights are
 normalized to mean 1 over the <em>full pool raster</em> once at the outer level,
 and each tile takes the weights of its halo cells. This keeps absolute

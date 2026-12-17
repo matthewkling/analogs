@@ -113,7 +113,7 @@ index or <code>downsample = 1</code>.</p></dd>
 <dt id="arg-select">select<a class="anchor" aria-label="anchor" href="#arg-select"></a></dt>
 <dd><p>Character string specifying the analog selection strategy.
 One of:</p><ul><li><p><code>"all"</code> (default): Select all analogs that satisfy the
-<code>max_env</code> and <code>max_geog</code> constraints.</p></li>
+<code>env</code> and <code>geog</code> thresholds.</p></li>
 <li><p><code>"knn_env"</code>: For each focal, select up to <code>k</code> analogs
 with smallest environmental distance, subject to filters.</p></li>
 <li><p><code>"knn_geog"</code>: For each focal, select up to <code>k</code> analogs
@@ -267,9 +267,9 @@ precisions). For <code>weighted_mean</code>,
 <dt id="arg-coord-type">coord_type<a class="anchor" aria-label="anchor" href="#arg-coord-type"></a></dt>
 <dd><p>Coordinate system type:</p><ul><li><p><code>"auto"</code> (default): Automatically detect from coordinate ranges.</p></li>
 <li><p><code>"lonlat"</code>: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes <code>max_geog</code> is in km).</p></li>
+assumes geographic distances are in km).</p></li>
 <li><p><code>"projected"</code>: Projected XY coordinates (uses planar distance;
-assumes <code>max_geog</code> is in projection units).</p></li>
+assumes geographic distances are in projection units).</p></li>
 </ul></dd>
 
 

@@ -114,9 +114,9 @@ should be excluded.</p></dd>
 <dt id="arg-coord-type">coord_type<a class="anchor" aria-label="anchor" href="#arg-coord-type"></a></dt>
 <dd><p>Coordinate system type:</p><ul><li><p><code>"auto"</code> (default): Automatically detect from coordinate ranges.</p></li>
 <li><p><code>"lonlat"</code>: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes <code>max_geog</code> is in km).</p></li>
+assumes geographic distances are in km).</p></li>
 <li><p><code>"projected"</code>: Projected XY coordinates (uses planar distance;
-assumes <code>max_geog</code> is in projection units).</p></li>
+assumes geographic distances are in projection units).</p></li>
 </ul></dd>
 
 
@@ -171,9 +171,12 @@ resolution).</p></dd>
 
 <dt id="arg-cell-area-weight">cell_area_weight<a class="anchor" aria-label="anchor" href="#arg-cell-area-weight"></a></dt>
 <dd><p>Controls cell-area weighting when <code>pool</code> is a raster.
-One of <code>"auto"</code> (default; on for raster pools, off otherwise), <code>TRUE</code>
-(force on; errors if <code>pool</code> is not a SpatRaster), or <code>FALSE</code> (force
-off). Cell-area weights correct aggregation statistics for non-uniform
+One of <code>"auto"</code> (default; on for raster pools in aggregation queries, off
+for pair queries and non-raster pools), <code>TRUE</code> (force on; errors if <code>pool</code>
+is not a SpatRaster), or <code>FALSE</code> (force off). In pair queries
+(<code>stat = "none"</code>) the weights affect no result and are only reported as an
+<code>area_weight</code> column, so <code>"auto"</code> skips computing them; pass <code>TRUE</code> to
+report them. Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
 <code><a href="https://rspatial.github.io/terra/reference/cellSize.html" class="external-link">terra::cellSize()</a></code> and normalized to mean 1 over the full raster grid

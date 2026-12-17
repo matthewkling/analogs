@@ -98,10 +98,10 @@ analog_similarity(
   - `"auto"` (default): Automatically detect from coordinate ranges.
 
   - `"lonlat"`: Unprojected lon/lat coordinates (uses great-circle
-    distance; assumes `max_geog` is in km).
+    distance; assumes geographic distances are in km).
 
   - `"projected"`: Projected XY coordinates (uses planar distance;
-    assumes `max_geog` is in projection units).
+    assumes geographic distances are in projection units).
 
 - env, geog:
 
@@ -182,11 +182,15 @@ analog_similarity(
 - cell_area_weight:
 
   Controls cell-area weighting when `pool` is a raster. One of `"auto"`
-  (default; on for raster pools, off otherwise), `TRUE` (force on;
-  errors if `pool` is not a SpatRaster), or `FALSE` (force off).
-  Cell-area weights correct aggregation statistics for non-uniform cell
-  areas (e.g. lonlat grids near the poles, or projected grids on
-  non-equal-area projections); they are computed via
+  (default; on for raster pools in aggregation queries, off for pair
+  queries and non-raster pools), `TRUE` (force on; errors if `pool` is
+  not a SpatRaster), or `FALSE` (force off). In pair queries
+  (`stat = "none"`) the weights affect no result and are only reported
+  as an `area_weight` column, so `"auto"` skips computing them; pass
+  `TRUE` to report them. Cell-area weights correct aggregation
+  statistics for non-uniform cell areas (e.g. lonlat grids near the
+  poles, or projected grids on non-equal-area projections); they are
+  computed via
   [`terra::cellSize()`](https://rspatial.github.io/terra/reference/cellSize.html)
   and normalized to mean 1 over the full raster grid (NA cells
   included). When `pool` is a pre-built `analog_index`, this argument

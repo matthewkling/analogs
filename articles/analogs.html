@@ -200,7 +200,7 @@ close to a given focal location in <code>x</code>.</p>
 <div class="section level3">
 <h3 id="analog-kernels">Analog kernels<a class="anchor" aria-label="anchor" href="#analog-kernels"></a>
 </h3>
-<p>Your specify an analog definition using the <code><a href="../reference/kernel.html">kernel()</a></code>
+<p>You specify an analog definition using the <code><a href="../reference/kernel.html">kernel()</a></code>
 helper function, which returns an <code>&lt;analog_kernel&gt;</code>
 object that can be passed to the <code>env</code> and <code>geog</code>
 arguments of various analog functions. Analog kernels operate on
@@ -261,8 +261,8 @@ uniform distribution, and that the focal site is randomly sampled from
 and wanted to size your Gaussian environmental kernel so that it
 captures 10% of the <code>pool</code> for the average site during the
 baseline era (and assuming you had run
-<code>mahanobis_transform()</code> so that your data were approximately
-multivariate normal), here’s how you get kernel parameter
+<code><a href="../reference/mahalanobis_transform.html">mahalanobis_transform()</a></code> so that your data were
+approximately multivariate normal), here’s how you get kernel parameter
 recommendations:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/kernel_params.html">kernel_params</a></span><span class="op">(</span>fraction <span class="op">=</span> <span class="fl">0.10</span>, d <span class="op">=</span> <span class="fl">4</span>, loss <span class="op">=</span> <span class="fl">0.01</span>, </span>
@@ -321,9 +321,11 @@ grid cells often have non-uniform area. Without correction, naive
 summaries over multiple analog grid cells are biased toward regions of
 small cells (e.g. high latitudes on a lon-lat grid, or distorted regions
 of a non-equal-area projection). When <code>pool</code> is a raster,
-analog functions compute and apply cell-area weights by default. You can
-override this with <code>cell_area_weight = FALSE</code> to disable
-it.</li>
+functions that aggregate analogs compute and apply cell-area weights by
+default; functions that return analog pairs
+(e.g. <code><a href="../reference/analog_velocity.html">analog_velocity()</a></code>) skip them unless you set
+<code>cell_area_weight = TRUE</code>. You can disable them with
+<code>cell_area_weight = FALSE</code>.</li>
 <li>
 <strong>User weights</strong> let you express ecological or
 methodological variation across pool sites — for example, sampling
@@ -454,9 +456,8 @@ with zero analogs represent novel or disappearing climates.</p>
 similarity and/or geographic proximity rather than simply counted. This
 captures both the quantity and quality (proximity/suitability) of analog
 matches. By default, raw density is normalized by dividing it by its
-theoretical maximum value (calculated from <code>kernel</code>,
-<code>max_geog</code>, and <code>theta</code>) to make it
-interpretable.</p>
+theoretical maximum value (calculated from the geographic kernel) to
+make it interpretable.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">intens</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/analog_density.html">analog_density</a></span><span class="op">(</span></span>
 <span>      x <span class="op">=</span> <span class="va">fut</span>,</span>
@@ -783,12 +784,13 @@ from different regimes (such as an <code>x</code> dataset representing
 future climates).</p>
 <p>As an example, let’s run LOO cross-validation for an analog impact
 model, plot a map of the residuals, and quantify the model’s
-performance. If we wanted to tune a model parameter (<code>labmda</code>
-<code>max_geog</code>, <code>theta</code>, etc.), we could call
-<code>cv_performance(analog_cv(...))</code> repeatedly with different
-parameter values to identify the best-performing settings. For large
-sweeps, the FFT method described under <a href="#computational-performance">Computational performance</a> can make
-each run much faster.</p>
+performance. If we wanted to tune a model parameter
+(<code>lambda</code>, a kernel’s <code>theta</code> or <code>max</code>,
+etc.), we could call <code>cv_performance(analog_cv(...))</code>
+repeatedly with different parameter values to identify the
+best-performing settings. For large sweeps, the FFT method described
+under <a href="#computational-performance">Computational performance</a>
+can make each run much faster.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run cross-validation and plot residuals</span></span>
 <span><span class="va">cv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/analog_cv.html">analog_cv</a></span><span class="op">(</span></span>

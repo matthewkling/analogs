@@ -96,13 +96,16 @@ tiled_analog_search(
 - cell_area_weight:
 
   Controls cell-area weighting. One of `"auto"` (default; on for raster
-  pools, off for point pools), `TRUE`, or `FALSE`. `TRUE` requires a
-  raster pool. Unlike a non-tiled query, where weights are normalized to
-  mean 1 over whatever pool is passed, here weights are normalized to
-  mean 1 over the *full pool raster* once at the outer level, and each
-  tile takes the weights of its halo cells. This keeps absolute
-  magnitudes of weighted stats (e.g. `sum_weights`) consistent across
-  tiles.
+  pools, off for point pools and, as in
+  [`analog_search()`](https://matthewkling.github.io/analogs/reference/analog_search.md),
+  for pair queries such as
+  [`analog_velocity()`](https://matthewkling.github.io/analogs/reference/analog_velocity.md)),
+  `TRUE`, or `FALSE`. `TRUE` requires a raster pool. Unlike a non-tiled
+  query, where weights are normalized to mean 1 over whatever pool is
+  passed, here weights are normalized to mean 1 over the *full pool
+  raster* once at the outer level, and each tile takes the weights of
+  its halo cells. This keeps absolute magnitudes of weighted stats (e.g.
+  `sum_weights`) consistent across tiles.
 
 - coord_type:
 

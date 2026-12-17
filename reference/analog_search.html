@@ -176,7 +176,7 @@ weighting for that family. See <code><a href="kernel.html">kernel()</a></code> f
 <dt id="arg-select">select<a class="anchor" aria-label="anchor" href="#arg-select"></a></dt>
 <dd><p>Character string specifying the analog selection strategy.
 One of:</p><ul><li><p><code>"all"</code> (default): Select all analogs that satisfy the
-<code>max_env</code> and <code>max_geog</code> constraints.</p></li>
+<code>env</code> and <code>geog</code> thresholds.</p></li>
 <li><p><code>"knn_env"</code>: For each focal, select up to <code>k</code> analogs
 with smallest environmental distance, subject to filters.</p></li>
 <li><p><code>"knn_geog"</code>: For each focal, select up to <code>k</code> analogs
@@ -274,7 +274,7 @@ precisions). For <code>weighted_mean</code>,
 if <code>stat</code> includes <code>"sum_weights"</code> or <code>"tabulate"</code> and <code>pool</code> is a raster.
 When active, results for these stats are divided by a global scalar so that
 they represent a fraction of a theoretically "perfect" scenario where
-the full search area within <code>max_geog</code> is occupied wall-to-wall by cells
+the full search area within the <code>geog</code> kernel's <code>max</code> is occupied wall-to-wall by cells
 whose environment exactly matches <code>x</code>. See details under <code>analog_search()</code> for
 more info.</p></dd>
 
@@ -291,9 +291,9 @@ This requires <code>x</code> and <code>pool</code> to be the same R object (chec
 <dt id="arg-coord-type">coord_type<a class="anchor" aria-label="anchor" href="#arg-coord-type"></a></dt>
 <dd><p>Coordinate system type:</p><ul><li><p><code>"auto"</code> (default): Automatically detect from coordinate ranges.</p></li>
 <li><p><code>"lonlat"</code>: Unprojected lon/lat coordinates (uses great-circle distance;
-assumes <code>max_geog</code> is in km).</p></li>
+assumes geographic distances are in km).</p></li>
 <li><p><code>"projected"</code>: Projected XY coordinates (uses planar distance;
-assumes <code>max_geog</code> is in projection units).</p></li>
+assumes geographic distances are in projection units).</p></li>
 </ul></dd>
 
 
@@ -332,9 +332,12 @@ resolution).</p></dd>
 
 <dt id="arg-cell-area-weight">cell_area_weight<a class="anchor" aria-label="anchor" href="#arg-cell-area-weight"></a></dt>
 <dd><p>Controls cell-area weighting when <code>pool</code> is a raster.
-One of <code>"auto"</code> (default; on for raster pools, off otherwise), <code>TRUE</code>
-(force on; errors if <code>pool</code> is not a SpatRaster), or <code>FALSE</code> (force
-off). Cell-area weights correct aggregation statistics for non-uniform
+One of <code>"auto"</code> (default; on for raster pools in aggregation queries, off
+for pair queries and non-raster pools), <code>TRUE</code> (force on; errors if <code>pool</code>
+is not a SpatRaster), or <code>FALSE</code> (force off). In pair queries
+(<code>stat = "none"</code>) the weights affect no result and are only reported as an
+<code>area_weight</code> column, so <code>"auto"</code> skips computing them; pass <code>TRUE</code> to
+report them. Cell-area weights correct aggregation statistics for non-uniform
 cell areas (e.g. lonlat grids near the poles, or projected grids on
 non-equal-area projections); they are computed via
 <code><a href="https://rspatial.github.io/terra/reference/cellSize.html" class="external-link">terra::cellSize()</a></code> and normalized to mean 1 over the full raster grid
@@ -489,23 +492,23 @@ from its analog neighborhood.</p>
 
 <p>Normalization divides <code>D</code> (the density result from <code>sum_weights</code> or <code>tabulate</code>)
 by the  global scalar <code>D_max</code>. <code>D_max</code> (which is also attached to the result as
-an attribute) is the highest <code>D</code> you could theoretically expect given <code>max_geog</code>,
-<code>kernel</code>, and <code>theta</code>, i.e. the density value you'd get if the entire the geographic
+an attribute) is the highest <code>D</code> you could theoretically expect given the
+geographic kernel's <code>weight</code>, <code>theta</code>, and <code>max</code>, i.e. the density value you'd get if the entire geographic
 search radius were filled with grid cells whose environment exactly matches <code>x</code>.
 It is calculated as the analytic integral
-<code>(1 / mean_cell_area) * integral_0^max_geog K(0, r) * 2*pi*r dr</code>,
+<code>(1 / mean_cell_area) * integral_0^max K(0, r) * 2*pi*r dr</code>,
 which is the kernel-weighted count an idealized focal would accumulate
 from a continuous uniform pool of perfect environmental matches out to
-<code>max_geog</code>. The resulting columns are unitless availability fractions
+the geographic <code>max</code>. The resulting columns are unitless availability fractions
 on roughly <code>[0, 1]</code>.</p>
 <p>Because <code>D_max</code> is a continuous-kernel idealization while <code>D</code> is a discrete sum over a finite grid, normalized
 values can occasionally exceed 1 by small amounts (typically a few percent). This
-is a grid discretization artifact, not an error, and at certain <code>(cell_size, max_geog)</code>
+is a grid discretization artifact, not an error, and at certain <code>(cell_size, max)</code>
 ratios this is more pronounced. Using a higher-resolution pool grid or choosing
-a <code>max_geog</code> that isn't an integer multiple of the cell size both reduce the effect.</p>
+a geographic <code>max</code> that isn't an integer multiple of the cell size both reduce the effect.</p>
 <p><code>normalize = "auto"</code> activates normalization if every precondition
 is met: raster-derived index with cell-area weighting, a kernel set
-(any of the supported types), and a finite positive <code>max_geog</code>.
+(any of the supported types), and a geographic kernel with a finite positive <code>max</code>.
 Explicit <code>TRUE</code> errors on any missing precondition. <code>normalize</code> is silently
 ignored when no normalizable stat is requested. For non-raster pools, <code>"auto"</code> falls
 back to raw kernel-weighted sums. Pass <code>normalize = TRUE</code> to require normalization or

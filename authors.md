@@ -2,7 +2,14 @@
 
 ## Authors
 
-- **Matthew Kling**. Maintainer.
+- **Matthew Kling**. Author, maintainer, copyright holder.
+  [](https://orcid.org/0000-0001-9073-4240)
+
+- **Martin Reinecke**. Contributor.  
+  Author of bundled pocketfft library
+
+- **Peter Bell**. Contributor.  
+  Author of bundled pocketfft library
 
 ## Citation
 

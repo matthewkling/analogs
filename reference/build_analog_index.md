@@ -34,10 +34,10 @@ build_analog_index(
   - `"auto"` (default): Automatically detect from coordinate ranges.
 
   - `"lonlat"`: Unprojected lon/lat coordinates (uses great-circle
-    distance; assumes `max_geog` is in km).
+    distance; assumes geographic distances are in km).
 
   - `"projected"`: Projected XY coordinates (uses planar distance;
-    assumes `max_geog` is in projection units).
+    assumes geographic distances are in projection units).
 
 - env_res_adj, geog_res_adj:
 
